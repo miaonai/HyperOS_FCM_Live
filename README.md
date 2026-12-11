@@ -33,9 +33,13 @@
 
 “自动放行 FCM 应用”会根据应用声明的 FCM 接收组件进行识别，也适用于后续安装的应用。关闭自动放行后恢复手动选择。
 
+右上角三点菜单中的“移除国行 GMS 限制”默认关闭，**开启或关闭后都需要重启手机**。开启后，模块会在系统启动时从 `SystemConfig` 移除 `cn.google.services` 和 `com.google.android.feature.services_updater` 两项系统特性。此设置对整台设备生效，独立于 FCM 应用名单，“清除所有选择”会保留此设置。
+
 ## 贡献者与致谢
 
 贡献者：Howard20181、zuohl、miaonai、793354162、E3N-glotm。
+
+国行 GMS 限制处理参考 [REAREye 的 GMSUnlockModule](https://github.com/killerprojecte/REAREye/blob/e1e3b2fdb139304eb03c42194fcb3c11b8e65c37/app/src/main/java/hk/uwu/reareye/hook/scopes/system/modules/misc/GMSUnlockModule.kt)。
 
 FCM 相关实现参考 [kooritea/fcmfix](https://github.com/kooritea/fcmfix)；界面参考 [Sui](https://github.com/XiaoTong6666/Sui)、Miuix 和 InstallerX-Revived，详见[第三方说明](THIRD_PARTY_NOTICES.md)。
 

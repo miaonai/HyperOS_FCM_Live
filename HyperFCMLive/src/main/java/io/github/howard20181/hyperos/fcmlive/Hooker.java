@@ -23,8 +23,10 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -43,6 +45,9 @@ public class Hooker extends XposedModule {
     private static final String ACTION_REMOTE_INTENT = "com.google.android.c2dm.intent.RECEIVE";
     private static final String GMS_PACKAGE_NAME = "com.google.android.gms";
     private static final String GMS_PERSISTENT_PROCESS_NAME = "com.google.android.gms.persistent";
+    private static final String[] CHINA_GMS_FEATURES = {
+            "cn.google.services", "com.google.android.feature.services_updater"
+    };
     private static final long[] FCM_SCAN_RETRY_SECONDS = {1, 2, 4, 8, 16, 32};
     private static final long[] RECEIVER_INIT_RETRY_SECONDS = {2, 4, 8, 16, 30, 30};
     private Pair<String, ClassLoader> param;
@@ -150,11 +155,69 @@ public class Hooker extends XposedModule {
     public void onSystemServerStarting(@NonNull SystemServerStartingParam param) {
         var classLoader = param.getClassLoader();
         this.param = Pair.create("system", classLoader);
+        // Only at boot. Hot reload cannot reconstruct the original device feature set.
+        try {
+            hookSystemConfig(classLoader);
+        } catch (Exception | LinkageError e) {
+            log(Log.ERROR, TAG, "Failed to hook SystemConfig", e);
+        }
         try {
             hookSystemServer(classLoader);
         } catch (Throwable tr) {
             log(Log.ERROR, TAG, "Failed to hook SystemServer", tr);
         }
+    }
+
+    private void hookSystemConfig(ClassLoader classLoader) {
+        if (!Prefs.readRemoveGmsRestrictions(getRemotePreferences(Prefs.GROUP_CONFIG))) return;
+        Class<?> config = optionalClass(classLoader, "com.android.server.SystemConfig");
+        if (config == null) return;
+
+        // As in REAREye, patch the singleton after the ROM has read its feature declarations.
+        try {
+            Method remove = config.getDeclaredMethod("removeFeature", String.class);
+            remove.setAccessible(true);
+            var constructor = config.getDeclaredConstructor();
+            hookE(constructor).intercept(chain -> {
+                Object result = chain.proceed();
+                for (String feature : CHINA_GMS_FEATURES) {
+                    try {
+                        remove.invoke(chain.getThisObject(), feature);
+                    } catch (ReflectiveOperationException | RuntimeException e) {
+                        log(Log.WARN, TAG, "SystemConfig could not remove " + feature, e);
+                    }
+                }
+                return result;
+            });
+            deoptimize(constructor);
+        } catch (Exception | LinkageError e) {
+            log(Log.WARN, TAG, "SystemConfig constructor hook unavailable", e);
+        }
+
+        // Also cover earlier initialization and ROMs that omit or ignore removeFeature.
+        Method getter = optionalMethod(config, "getAvailableFeatures");
+        if (getter == null) return;
+        hookE(getter).intercept(chain -> {
+            Object result = chain.proceed();
+            if (result instanceof Map<?, ?> features) {
+                try {
+                    for (String feature : CHINA_GMS_FEATURES) {
+                        if (features.containsKey(feature)) features.remove(feature);
+                    }
+                } catch (UnsupportedOperationException e) {
+                    if (getter.getReturnType() == Map.class) {
+                        var copy = new HashMap<>(features);
+                        for (String feature : CHINA_GMS_FEATURES) copy.remove(feature);
+                        return copy;
+                    }
+                    log(Log.WARN, TAG, "SystemConfig features are read-only", e);
+                } catch (RuntimeException e) {
+                    log(Log.WARN, TAG, "Could not update SystemConfig features", e);
+                }
+            }
+            return result;
+        });
+        deoptimize(getter);
     }
 
     private void hookSystemServer(ClassLoader classLoader) {

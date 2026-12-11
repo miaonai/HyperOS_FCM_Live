@@ -4,6 +4,7 @@
     <item name="menu_clear_all" type="id" />
     <item name="menu_select_fcm" type="id" />
     <item name="menu_auto_fcm" type="id" />
+    <item name="menu_remove_gms_restrictions" type="id" />
     <item name="menu_diagnostics" type="id" />
     <item name="menu_about" type="id" />
 </resources>

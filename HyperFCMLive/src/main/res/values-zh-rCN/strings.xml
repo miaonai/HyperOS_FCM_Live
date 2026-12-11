@@ -9,6 +9,8 @@
     <string name="show_system_apps">显示系统应用</string>
     <string name="show_fcm_only">仅显示 FCM 应用</string>
     <string name="auto_fcm">自动放行 FCM 应用</string>
+    <string name="remove_gms_restrictions">移除国行 GMS 限制</string>
+    <string name="gms_restart_required">GMS 设置已保存，重启手机后生效。</string>
     <string name="contains_fcm">包含 FCM</string>
     <string name="allow_wake_app">允许 FCM 唤醒%1$s</string>
     <string name="auto_allowed_app">%1$s，已自动放行。如需修改，请在更多选项中关闭自动放行。</string>

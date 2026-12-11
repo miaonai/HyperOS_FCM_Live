@@ -3,6 +3,8 @@ package io.github.howard20181.hyperos.fcmlive;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
+import android.content.SharedPreferences;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -36,6 +38,10 @@ public class HyperOsHookCompatibilityTest {
     private static final String GREEZE = "com.miui.server.greeze.GreezeManagerService";
     private static final String LISTS = "com.miui.server.greeze.power.ListAppsManager";
     private static final String POLICY = "com.android.server.am.ProcessPolicy";
+    private static final String SYSTEM_CONFIG = "com.android.server.SystemConfig";
+    private static final String CN_SERVICES = "cn.google.services";
+    private static final String SERVICES_UPDATER = "com.google.android.feature.services_updater";
+    private static final String UNRELATED = "com.google.android.feature.other";
     private Hooker module;
     private final Map<Executable, XposedInterface.Hooker> callbacks = new HashMap<>();
 
@@ -54,6 +60,47 @@ public class HyperOsHookCompatibilityTest {
             });
             return builder;
         });
+    }
+
+    private void installSystemConfig(Class<?> config, boolean enabled) throws Throwable {
+        SharedPreferences prefs = mock(SharedPreferences.class);
+        when(prefs.getBoolean(Prefs.KEY_REMOVE_GMS_RESTRICTIONS, false)).thenReturn(enabled);
+        when(module.getRemotePreferences(Prefs.GROUP_CONFIG)).thenReturn(prefs);
+        install("hookSystemConfig", Map.of(SYSTEM_CONFIG, config));
+    }
+
+    @Test public void disabledGmsOptionLeavesSystemConfigUnhooked() throws Throwable {
+        installSystemConfig(SystemConfig.class, false);
+        assertTrue(callbacks.isEmpty());
+    }
+
+    @Test public void systemConfigRemovesOnlyChinaGmsFeaturesAfterInitialization() throws Throwable {
+        installSystemConfig(SystemConfig.class, true);
+        Executable constructor = SystemConfig.class.getDeclaredConstructor();
+        SystemConfig config = new SystemConfig();
+        XposedInterface.Chain init = call(constructor, config, null);
+        when(init.proceed()).thenAnswer(invocation -> {
+            config.features.putAll(Map.of(CN_SERVICES, 1, SERVICES_UPDATER, 2, UNRELATED, 3));
+            return null;
+        });
+        callback(constructor).intercept(init);
+        verify(init).proceed();
+        assertEquals(Map.of(UNRELATED, 3), config.features);
+    }
+
+    @Test public void featureGetterHandlesMissingRemoveMethodAndRepeatedReads() throws Throwable {
+        installSystemConfig(GetterOnlyConfig.class, true);
+        Method getter = GetterOnlyConfig.class.getDeclaredMethod("getAvailableFeatures");
+        GetterOnlyConfig config = new GetterOnlyConfig();
+        config.features.put(UNRELATED, 3);
+        for (String feature : List.of(CN_SERVICES, SERVICES_UPDATER)) {
+            config.features.put(feature, 1);
+            assertSame(config.features, callback(getter).intercept(call(getter, config, config.features)));
+            assertEquals(Map.of(UNRELATED, 3), config.features);
+        }
+        Map<String, Integer> immutable = Map.of(CN_SERVICES, 1, UNRELATED, 3);
+        assertEquals(Map.of(UNRELATED, 3), callback(getter).intercept(call(getter, config, immutable)));
+        assertTrue(immutable.containsKey(CN_SERVICES));
     }
 
     @Test public void powerKeeper4200RemovedNetdMethodDoesNotPreventTheReplacementHook() throws Throwable {
@@ -199,6 +246,13 @@ public class HyperOsHookCompatibilityTest {
         }
     }
 
+    public static class GetterOnlyConfig {
+        final Map<String, Integer> features = new HashMap<>();
+        public Map<String, Integer> getAvailableFeatures() { return features; }
+    }
+    public static class SystemConfig extends GetterOnlyConfig {
+        private void removeFeature(String name) { features.remove(name); }
+    }
     public static class EmptyNetd {}
     public static class LegacyNetd { public void initGmsChain(String chain, int uid, String policy) {} }
     public static class ModernObserver { public void updateFrameworkGmsNetStatus(boolean restricted) {} }

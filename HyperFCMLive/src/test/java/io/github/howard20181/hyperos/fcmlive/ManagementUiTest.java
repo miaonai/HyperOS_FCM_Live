@@ -518,13 +518,63 @@ public class ManagementUiTest {
         assertEquals(1f, position.getFloat(row.findViewById(R.id.app_check)), 0f);
     }
 
+    private View openGmsToggle() {
+        activity.findViewById(R.id.more).performClick();
+        return Shadows.shadowOf(activity.getApplication()).getLatestPopupWindow().getContentView()
+                .findViewById(R.id.menu_remove_gms_restrictions);
+    }
+
+    @Test public void gmsTogglePersistsIndependentlyAndPromptsForRebootInBothDirections() throws Exception {
+        seedPolicy();
+        View toggle = openGmsToggle();
+        assertTrue(toggle.createAccessibilityNodeInfo().isCheckable());
+        assertFalse(toggle.createAccessibilityNodeInfo().isChecked());
+        toggle.performClick();
+        settleMotion();
+        awaitWrites();
+        assertTrue(Prefs.readRemoveGmsRestrictions(prefs));
+        assertEquals(activity.getString(R.string.gms_restart_required), ShadowToast.getTextOfLatestToast());
+        assertEquals(Set.of("com.example.notes"), Prefs.readAllowlist(prefs));
+        assertTrue(Prefs.readAutoFcm(prefs));
+
+        invoke("confirmClearAll");
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        settleMotion();
+        awaitWrites();
+        assertTrue(Prefs.readRemoveGmsRestrictions(prefs));
+        invoke("readPolicy");
+        toggle = openGmsToggle();
+        assertTrue(toggle.createAccessibilityNodeInfo().isChecked());
+        toggle.performClick();
+        settleMotion();
+        awaitWrites();
+        assertFalse(Prefs.readRemoveGmsRestrictions(prefs));
+        assertEquals(activity.getString(R.string.gms_restart_required), ShadowToast.getTextOfLatestToast());
+        assertFalse(openGmsToggle().createAccessibilityNodeInfo().isChecked());
+    }
+
+    @Test public void failedGmsSettingWriteRestoresCheckmark() throws Exception {
+        prefs.edit().putBoolean(Prefs.KEY_REMOVE_GMS_RESTRICTIONS, true).commit();
+        invoke("readPolicy");
+        SharedPreferences failing = mock(SharedPreferences.class);
+        when(failing.edit()).thenReturn(mock(SharedPreferences.Editor.class, RETURNS_SELF));
+        when(((XposedService) field("xposedService").get(activity))
+                .getRemotePreferences(Prefs.GROUP_CONFIG)).thenReturn(failing);
+        openGmsToggle().performClick();
+        settleMotion();
+        awaitWrites();
+        assertEquals(activity.getString(R.string.save_failed), ShadowToast.getTextOfLatestToast());
+        assertTrue(openGmsToggle().createAccessibilityNodeInfo().isChecked());
+    }
+
     @Test public void menuFiltersPersistAndDoNotChangePolicy() throws Exception {
         activity.findViewById(R.id.more).performClick();
         View menu = Shadows.shadowOf(activity.getApplication()).getLatestPopupWindow().getContentView();
         assertTrue("Menu should wrap content instead of filling 344dp",
                 Shadows.shadowOf(activity.getApplication()).getLatestPopupWindow().getWidth() < 260);
         int[] ids = { R.id.menu_fcm_only, R.id.menu_system_apps, R.id.menu_clear_all,
-                R.id.menu_select_fcm, R.id.menu_auto_fcm, R.id.menu_diagnostics, R.id.menu_about };
+                R.id.menu_select_fcm, R.id.menu_auto_fcm, R.id.menu_remove_gms_restrictions,
+                R.id.menu_diagnostics, R.id.menu_about };
         for (int id : ids) assertNotNull(menu.findViewById(id));
         assertTrue(menu.findViewById(R.id.menu_fcm_only).createAccessibilityNodeInfo().isCheckable());
         assertFalse(menu.findViewById(R.id.menu_fcm_only).createAccessibilityNodeInfo().isChecked());

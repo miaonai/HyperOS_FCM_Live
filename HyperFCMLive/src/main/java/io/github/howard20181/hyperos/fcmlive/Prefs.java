@@ -9,13 +9,13 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * FCM wake allowlist, shared between the module's settings UI (app process) and
+ * Module settings, shared between the settings UI (app process) and
  * the Xposed hooks (system_server) via libxposed's cross-process remote
  * preferences ({@code XposedInterface.getRemotePreferences}).
  *
  * system_server cannot read the module's private files (SELinux MLS categories)
  * and querying an on-demand provider is unreliable, so we use the framework's
- * own cross-process prefs as the single source of truth. After writing, the app
+ * own cross-process prefs as the single source of truth. After wake policy changes, the app
  * broadcasts {@link #ACTION_ALLOWLIST_CHANGED} so the system_server hook re-reads
  * its in-memory copy.
  */
@@ -25,6 +25,7 @@ public final class Prefs {
     public static final String GROUP_CONFIG = "config";
     public static final String KEY_ALLOWLIST = "allowlist";
     public static final String KEY_AUTO_FCM = "auto_fcm";
+    public static final String KEY_REMOVE_GMS_RESTRICTIONS = "remove_gms_restrictions";
     /** Action the app broadcasts after writing, to refresh system_server. */
     public static final String ACTION_ALLOWLIST_CHANGED = MODULE_PKG + ".ALLOWLIST_CHANGED";
 
@@ -40,6 +41,15 @@ public final class Prefs {
     /** Whether every installed app detected as using FCM is automatically allowed. */
     public static boolean readAutoFcm(SharedPreferences remotePrefs) {
         return remotePrefs.getBoolean(KEY_AUTO_FCM, false);
+    }
+
+    public static boolean readRemoveGmsRestrictions(SharedPreferences remotePrefs) {
+        return remotePrefs.getBoolean(KEY_REMOVE_GMS_RESTRICTIONS, false);
+    }
+
+    /** SystemConfig is initialized at boot. No wake policy broadcast is needed. */
+    public static boolean writeRemoveGmsRestrictions(SharedPreferences remotePrefs, boolean enabled) {
+        return remotePrefs.edit().putBoolean(KEY_REMOVE_GMS_RESTRICTIONS, enabled).commit();
     }
 
     public static boolean writeAllowlist(Context context, SharedPreferences remotePrefs,

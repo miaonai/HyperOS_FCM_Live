@@ -8,6 +8,8 @@
     <string name="show_system_apps">Show system apps</string>
     <string name="show_fcm_only">Only show FCM apps</string>
     <string name="auto_fcm">Automatically allow FCM apps</string>
+    <string name="remove_gms_restrictions">Remove China ROM GMS restrictions</string>
+    <string name="gms_restart_required">GMS setting saved. Restart your phone to apply it.</string>
     <string name="contains_fcm">Contains FCM</string>
     <string name="allow_wake_app">Allow FCM to wake %1$s</string>
     <string name="auto_allowed_app">%1$s, automatically allowed. Turn off automatic FCM allowance in More options to change this.</string>

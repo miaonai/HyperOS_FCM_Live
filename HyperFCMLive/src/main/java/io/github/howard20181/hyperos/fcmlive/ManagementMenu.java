@@ -49,7 +49,11 @@ final class ManagementMenu {
     }
 
     void toggle(int id, int label, boolean checked, Runnable action) {
-        LinearLayout row = row(id, label, true, action);
+        toggle(id, label, checked, true, action);
+    }
+
+    void toggle(int id, int label, boolean checked, boolean enabled, Runnable action) {
+        LinearLayout row = row(id, label, enabled, action);
         ImageView mark = new ImageView(context);
         mark.setImageResource(R.drawable.ic_menu_check);
         mark.setVisibility(checked ? View.VISIBLE : View.INVISIBLE);

@@ -35,6 +35,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import io.github.libxposed.service.XposedService;
 import io.github.libxposed.service.XposedServiceHelper;
@@ -56,6 +58,9 @@ public class MainActivity extends Activity implements SearchView.OnQueryTextList
     private Set<String> allowlist = new HashSet<>();
     private Set<String> confirmedAllowlist = new HashSet<>();
     private boolean confirmedAutoFcm;
+    private boolean removeGmsRestrictions;
+    private boolean confirmedRemoveGmsRestrictions;
+    private long gmsRevision;
     private long policyRevision;
     private int pendingWrites;
     private boolean policyReady;
@@ -260,7 +265,10 @@ public class MainActivity extends Activity implements SearchView.OnQueryTextList
         });
         menu.action(R.id.menu_clear_all, R.string.clear_all, policyReady, this::confirmClearAll);
         menu.action(R.id.menu_select_fcm, R.string.select_all, policyReady && !loading && !loadFailed, this::confirmSelectFcm);
-        menu.toggle(R.id.menu_auto_fcm, R.string.auto_fcm, autoFcm, () -> savePolicy(allowlist, !autoFcm));
+        menu.toggle(R.id.menu_auto_fcm, R.string.auto_fcm, autoFcm, policyReady,
+                () -> savePolicy(allowlist, !autoFcm));
+        menu.toggle(R.id.menu_remove_gms_restrictions, R.string.remove_gms_restrictions,
+                removeGmsRestrictions, policyReady, this::toggleGmsRestrictions);
         menu.action(R.id.menu_diagnostics, R.string.open_diagnostics, true, this::openDiagnostics);
         menu.action(R.id.menu_about, R.string.about, true, this::showAbout);
         menu.show(anchor);
@@ -396,12 +404,14 @@ public class MainActivity extends Activity implements SearchView.OnQueryTextList
                 SharedPreferences prefs = service.getRemotePreferences(Prefs.GROUP_CONFIG);
                 Set<String> selected = Prefs.readAllowlist(prefs);
                 boolean automatic = Prefs.readAutoFcm(prefs);
+                boolean removeRestrictions = Prefs.readRemoveGmsRestrictions(prefs);
                 runOnUiThread(() -> {
                     if (isDestroyed() || service != xposedService || revision != policyReadRevision) return;
                     allowlist = selected;
                     autoFcm = automatic;
                     confirmedAllowlist = new HashSet<>(selected);
                     confirmedAutoFcm = automatic;
+                    removeGmsRestrictions = confirmedRemoveGmsRestrictions = removeRestrictions;
                     policyLoading = false;
                     policyReady = true;
                     adapter.setChangesEnabled(true);
@@ -447,6 +457,24 @@ public class MainActivity extends Activity implements SearchView.OnQueryTextList
         }
     }
 
+    private void toggleGmsRestrictions() {
+        XposedService service = xposedService;
+        if (service == null || !policyReady) {
+            Toast.makeText(this, R.string.service_unavailable, Toast.LENGTH_LONG).show();
+            return;
+        }
+        boolean enabled = !removeGmsRestrictions;
+        removeGmsRestrictions = enabled;
+        long revision = ++gmsRevision;
+        saveRemoteSetting(service, prefs -> Prefs.writeRemoveGmsRestrictions(prefs, enabled), success -> {
+            if (success) confirmedRemoveGmsRestrictions = enabled;
+            if (revision != gmsRevision) return;
+            removeGmsRestrictions = confirmedRemoveGmsRestrictions;
+            Toast.makeText(this, success ? R.string.gms_restart_required : R.string.save_failed,
+                    Toast.LENGTH_LONG).show();
+        });
+    }
+
     private void savePolicy(Set<String> updated, boolean automatic) {
         XposedService service = xposedService;
         if (service == null || !policyReady) {
@@ -458,14 +486,29 @@ public class MainActivity extends Activity implements SearchView.OnQueryTextList
         allowlist = snapshot;
         autoFcm = automatic;
         long revision = ++policyRevision;
-        pendingWrites++;
         refreshSelection();
         android.content.Context appContext = getApplicationContext();
+        saveRemoteSetting(service, prefs -> Prefs.writePolicy(appContext, prefs, snapshot, automatic), success -> {
+            if (success) {
+                confirmedAllowlist = snapshot;
+                confirmedAutoFcm = automatic;
+            } else if (revision == policyRevision) {
+                // An old failed write must never undo a newer selection.
+                allowlist = new HashSet<>(confirmedAllowlist);
+                autoFcm = confirmedAutoFcm;
+                refreshSelection();
+                Toast.makeText(this, R.string.save_failed, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void saveRemoteSetting(XposedService service, Function<SharedPreferences, Boolean> write,
+                                   Consumer<Boolean> onComplete) {
+        pendingWrites++;
         policyWriter.execute(() -> {
             boolean saved;
             try {
-                saved = Prefs.writePolicy(appContext, service.getRemotePreferences(Prefs.GROUP_CONFIG),
-                        snapshot, automatic);
+                saved = write.apply(service.getRemotePreferences(Prefs.GROUP_CONFIG));
             } catch (RuntimeException exception) {
                 saved = false;
             }
@@ -473,16 +516,7 @@ public class MainActivity extends Activity implements SearchView.OnQueryTextList
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 pendingWrites--;
-                if (success) {
-                    confirmedAllowlist = snapshot;
-                    confirmedAutoFcm = automatic;
-                } else if (revision == policyRevision) {
-                    // An old failed write must never undo a newer selection.
-                    allowlist = new HashSet<>(confirmedAllowlist);
-                    autoFcm = confirmedAutoFcm;
-                    refreshSelection();
-                    Toast.makeText(this, R.string.save_failed, Toast.LENGTH_LONG).show();
-                }
+                onComplete.accept(success);
                 // A reconnected service may have deferred its read while this write was pending.
                 if (pendingWrites == 0 && !policyReady && xposedService != null) readPolicy();
             });
