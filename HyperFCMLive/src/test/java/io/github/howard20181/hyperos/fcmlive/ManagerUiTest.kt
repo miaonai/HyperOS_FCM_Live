@@ -40,6 +40,11 @@ class ManagerUiTest {
         }
     }
 
+    // MIUIX retains the previous route offscreen during nested navigation.
+    private fun backFromDetail() {
+        ui.onAllNodesWithContentDescription("返回").onLast().assertIsDisplayed().performClick()
+    }
+
     @Test fun navigateAndReadLicenses() {
         ui.onNodeWithText("版本：${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
         capture("home")
@@ -82,7 +87,7 @@ class ManagerUiTest {
         ui.runOnIdle {
             org.junit.Assert.assertEquals("https://github.com/miaonai", shadowOf(ui.activity).nextStartedActivity.dataString)
         }
-        ui.onNodeWithContentDescription("返回").performClick()
+        backFromDetail()
         ui.onNodeWithText("MIUIX").performClick()
         ui.runOnIdle {
             org.junit.Assert.assertEquals("https://github.com/compose-miuix-ui/miuix",
@@ -93,13 +98,13 @@ class ManagerUiTest {
             ui.onAllNodesWithText("Version 2.0, January 2004", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         capture("apache")
-        ui.onNodeWithContentDescription("返回").performClick()
-        ui.onNodeWithText("MIT License").performClick()
+        backFromDetail()
+        ui.onAllNodesWithText("MIT License").onFirst().performClick()
         ui.waitUntil(5_000) {
             ui.onAllNodesWithText("Jordon de Hoog", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        ui.onNodeWithContentDescription("返回").performClick()
-        ui.onNodeWithContentDescription("返回").performClick()
+        backFromDetail()
+        backFromDetail()
         ui.onNodeWithText("GNU GPL v3").assertIsDisplayed()
         ui.onNodeWithText("开源协议").performClick()
         ui.waitUntil(5_000) {
