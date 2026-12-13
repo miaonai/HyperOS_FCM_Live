@@ -80,6 +80,36 @@ class ManagerUiTest {
     }
 
     @Test
+    fun homeAndAboutSlideThroughBothIntermediatePages() {
+        ui.waitForIdle()
+        val apps = ui.onNodeWithContentDescription("显示与排序")
+        val settings = ui.onNodeWithText("自动放行 FCM 应用")
+        val home = ui.onNodeWithText("已启用应用")
+        val about = ui.onNodeWithText("查看源代码")
+        fun checkSlide(tab: String, from: SemanticsNodeInteraction, first: SemanticsNodeInteraction,
+                       second: SemanticsNodeInteraction, to: SemanticsNodeInteraction) {
+            ui.mainClock.autoAdvance = false
+            try {
+                ui.onNodeWithText(tab).performClick()
+                ui.mainClock.advanceTimeBy(64)
+                from.assertIsDisplayed()
+                capture("slide-$tab-start")
+                ui.mainClock.advanceTimeBy(112)
+                first.assertExists()
+                capture("slide-$tab-first")
+                ui.mainClock.advanceTimeBy(96)
+                second.assertExists()
+                capture("slide-$tab-second")
+            } finally {
+                ui.mainClock.autoAdvance = true
+            }
+            to.assertIsDisplayed()
+        }
+        checkSlide("关于", home, apps, settings, about)
+        checkSlide("主页", about, settings, apps, home)
+    }
+
+    @Test
     fun manageDetectedSystemApp() {
         val app = ui.activity.application as ManagerApplication
         val service = Mockito.mock(XposedService::class.java)
@@ -94,6 +124,7 @@ class ManagerUiTest {
         }
         Mockito.`when`(service.runningTargets).thenReturn(targets)
         Mockito.`when`(service.frameworkVersion).thenReturn("1.10.2")
+        Mockito.`when`(service.frameworkVersionCode).thenReturn(7972L)
         val id = "org.example.mail"
         ui.runOnIdle {
             shadowOf(app.packageManager).installPackage(PackageInfo().apply pkg@{
@@ -126,7 +157,7 @@ class ManagerUiTest {
         ui.onNodeWithText("主页").performClick()
         ui.onNodeWithText("已激活").assertIsDisplayed()
         ui.onNodeWithText("API 102").assertIsDisplayed()
-        ui.onNodeWithText("1.10.2").assertIsDisplayed()
+        ui.onNodeWithText("1.10.2 (7972)").assertIsDisplayed()
         capture("home-active")
     }
 

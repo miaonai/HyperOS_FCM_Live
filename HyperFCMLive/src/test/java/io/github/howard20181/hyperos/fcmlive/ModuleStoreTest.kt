@@ -41,6 +41,16 @@ class ModuleStoreTest {
         assertEquals(Activation.Offline, module.framework.status)
     }
 
+    @Test fun frameworkBuildIsNotDuplicatedAndAnUnavailableCodeKeepsTheVersion() {
+        `when`(service.frameworkVersion).thenReturn("LSPosed 1.10.2 (7972)", "1.10.2")
+        `when`(service.frameworkVersionCode).thenReturn(7972L).thenThrow(IllegalStateException())
+        module.onServiceBind(service)
+        assertEquals("1.10.2 (7972)", module.framework.version)
+        module.refresh()
+        assertEquals("1.10.2", module.framework.version)
+        assertEquals(101, module.framework.api)
+    }
+
     @Test fun readBeforeWriteAndNoWritesAfterDeath() {
         module.toggle(app)
         assertNull(module.policy)

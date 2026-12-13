@@ -18,7 +18,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.geometry.Offset
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -82,12 +84,19 @@ private fun ModuleCard(framework: Framework, modifier: Modifier) {
             val watermark = tint.copy(alpha = 0.28f)
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomEnd) {
                 if (status == Activation.Active) {
-                    Box(Modifier.offset(20.dp, 22.dp).size(92.dp).drawBehind {
-                        val stroke = 7.dp.toPx()
-                        drawCircle(watermark, radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
-                    }, contentAlignment = Alignment.Center) {
-                        Icon(remember { MiuixIcons.Symbol.Ok.toImageVector() }, null, Modifier.size(56.dp), tint = watermark)
-                    }
+                    Spacer(Modifier.offset(20.dp, 22.dp).size(92.dp).drawWithCache {
+                        val side = size.minDimension
+                        val stroke = Stroke(7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        val tick = Path().apply {
+                            moveTo(side * 0.28f, side * 0.50f)
+                            lineTo(side * 0.44f, side * 0.66f)
+                            lineTo(side * 0.72f, side * 0.34f)
+                        }
+                        onDrawBehind {
+                            drawCircle(watermark, radius = (side - stroke.width) / 2, style = stroke)
+                            drawPath(tick, watermark, style = stroke)
+                        }
+                    })
                 } else {
                     Icon(remember { MiuixIcons.Symbol.Info.toImageVector() }, null,
                         Modifier.offset(30.dp, 32.dp).requiredSize(112.dp), tint = watermark)

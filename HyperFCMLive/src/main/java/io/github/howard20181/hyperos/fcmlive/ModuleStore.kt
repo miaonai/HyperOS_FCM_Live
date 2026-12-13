@@ -52,9 +52,16 @@ internal fun activation(targets: Map<String, Boolean>): Activation {
 }
 
 private fun XposedService.inspect(): Framework {
-    val version = runCatching {
+    val name = runCatching {
         frameworkVersion.trim().removePrefix("LSPosed").trim().ifBlank { null }
     }.getOrNull()
+    val build = runCatching { frameworkVersionCode }.getOrNull()?.takeIf { it > 0 }
+    val version = when {
+        build == null -> name
+        name == null -> build.toString()
+        "($build)" in name -> name
+        else -> "$name ($build)"
+    }
     val apiVersion = runCatching { this.apiVersion }.getOrNull()
         ?: return Framework(version = version, status = Activation.Connected)
     val status = if (apiVersion >= 102) {

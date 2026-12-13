@@ -3,11 +3,13 @@ package io.github.howard20181.hyperos.fcmlive
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.blur.*
@@ -77,6 +80,20 @@ internal fun ManagerUi(model: Manager, open: (External) -> Unit, update: () -> U
     BackHandler(!predictive && stack.size > 1, ::back)
 }
 
+// animateScrollToPage can pre-jump on long trips. Animate the entire distance
+// in one scroll session so a new tap or drag can take over mid-page.
+private suspend fun PagerState.slideTo(target: Int) {
+    scroll {
+        updateTargetPage(target)
+        val start = currentPage + currentPageOffsetFraction
+        val duration = if (abs(target - start) > 2f) 400 else 300
+        animate(start, target.toFloat(), animationSpec = tween(duration, easing = EaseInOut)) { page, _ ->
+            val stride = layoutInfo.pageSize + layoutInfo.pageSpacing
+            scrollBy((page - currentPage - currentPageOffsetFraction) * stride)
+        }
+    }
+}
+
 @Composable
 private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, push: (Route) -> Unit) {
     val pager = rememberPagerState { Tab.entries.size }
@@ -90,11 +107,7 @@ private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, 
         requested = tab.ordinal
         navigation = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val distance = kotlin.math.abs(pager.currentPage - tab.ordinal)
-                pager.animateScrollToPage(
-                    tab.ordinal,
-                    animationSpec = tween(if (distance > 2) 400 else 300, easing = EaseInOut),
-                )
+                pager.slideTo(tab.ordinal)
             } finally {
                 if (navigation === coroutineContext[Job]) requested = null
             }
