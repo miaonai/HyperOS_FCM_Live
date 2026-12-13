@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.util.LruCache
 import androidx.compose.runtime.*
+import androidx.core.content.edit
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.*
 import java.text.Collator
@@ -46,10 +47,16 @@ internal data class Appearance(
     }
 
     fun save(prefs: SharedPreferences) {
-        prefs.edit().putInt("theme", mode).putBoolean("predictive", predictive)
-            .putBoolean("autoUpdate", autoUpdate).putBoolean("badge", badge)
-            .putBoolean("packageName", packageName).putBoolean("reverse", reverse)
-            .putString("sort", sort.name).putString("channel", channel.name).apply()
+        prefs.edit {
+            putInt("theme", mode)
+            putBoolean("predictive", predictive)
+            putBoolean("autoUpdate", autoUpdate)
+            putBoolean("badge", badge)
+            putBoolean("packageName", packageName)
+            putBoolean("reverse", reverse)
+            putString("sort", sort.name)
+            putString("channel", channel.name)
+        }
     }
 }
 

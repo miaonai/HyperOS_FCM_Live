@@ -38,12 +38,12 @@ internal data class Framework(
     val status: Activation = Activation.Offline,
 )
 
-internal fun activation(targets: Map<String, HookedTarget.State>): Activation {
+internal fun activation(targets: Map<String, Boolean>): Activation {
     val system = targets["system_server"] ?: targets["system"]
     val power = targets["com.miui.powerkeeper"]
     val running = listOfNotNull(system, power)
     return when {
-        running.any { it != HookedTarget.State.UP_TO_DATE } -> Activation.Restart
+        running.any { !it } -> Activation.Restart
         running.size == 2 -> Activation.Active
         running.isEmpty() -> Activation.Inactive
         else -> Activation.Partial
@@ -51,12 +51,15 @@ internal fun activation(targets: Map<String, HookedTarget.State>): Activation {
 }
 
 private fun XposedService.inspect(): Framework {
-    val api = runCatching { apiVersion }.getOrNull()
     val name = runCatching { "$frameworkName $frameworkVersion" }.getOrNull()
-    val status = if (api != null && api >= XposedService.API_102) {
-        runCatching { activation(runningTargets.associate { it.processName to it.state }) }.getOrNull()
+    val apiVersion = runCatching { this.apiVersion }.getOrNull()
+        ?: return Framework(name = name, status = Activation.Connected)
+    val status = if (apiVersion >= 102) {
+        runCatching {
+            activation(runningTargets.associate { it.processName to (it.state == HookedTarget.State.UP_TO_DATE) })
+        }.getOrNull()
     } else null
-    return Framework(api, name, status ?: Activation.Connected)
+    return Framework(apiVersion, name, status ?: Activation.Connected)
 }
 
 // The helper has a single process-wide listener. Never retain an Activity here.

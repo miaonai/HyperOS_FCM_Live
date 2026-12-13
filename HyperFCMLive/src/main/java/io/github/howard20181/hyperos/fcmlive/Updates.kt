@@ -46,7 +46,7 @@ internal fun latest(json: String, channel: UpdateChannel): Release {
         require(digest.matches(Regex("sha256:[a-f0-9]{64}")))
         Release(code.toLong(), version, url, asset.getLong("size").also { require(it in 1..MAX_APK) },
             digest.substringAfter(':'))
-    }.maxByOrNull { it.code } ?: error("Missing Nightly APK")
+    }.maxByOrNull { it.code } ?: error("Missing release APK")
 }
 
 private fun <T> request(url: String, read: (HttpsURLConnection) -> T): T {
@@ -96,7 +96,7 @@ private val Context.updateDir get() = File(cacheDir, "updates")
 
 class UpdateCleanup : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+        if (intent.getAction() == Intent.ACTION_MY_PACKAGE_REPLACED) {
             context.updateDir.listFiles()?.forEach { it.delete() }
         }
     }

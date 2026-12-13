@@ -71,7 +71,7 @@
     <string name="managed">Turn off automatic allowance in Settings to make manual changes.</string>
     <string name="select_all">Select all FCM apps</string>
     <string name="clear_all">Clear all selections</string>
-    <string name="confirm_select">Allow all %1$d detected FCM apps, including system apps? Other manual choices will be kept.</string>
+    <string name="confirm_select">Allow all detected FCM apps (%1$d), including system apps? Other manual choices will be kept.</string>
     <string name="confirm_clear">Clear all manual choices and turn off automatic allowance, including apps outside this list?</string>
     <string name="save_failed">Could not save. Restored the last saved settings.</string>
     <string name="no_apps">No FCM apps detected</string>

@@ -1,6 +1,7 @@
 package io.github.howard20181.hyperos.fcmlive
 
 import android.content.Context
+import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.*
 import org.junit.After
@@ -35,12 +36,29 @@ class ModuleStoreTest {
         module.toggle(app)
         assertNull(module.policy)
         module.onServiceBind(service)
+        verify(service, never()).runningTargets
         assertEquals(Activation.Connected, module.framework.status)
         module.toggle(app)
         module.onServiceDied(service)
         module.toggle(app)
         assertNull(module.policy)
         assertEquals(setOf(app.id), Prefs.readAllowlist(prefs))
+    }
+
+    @Test fun runningProcessCheckIsOnlyUsedOnModernFrameworks() {
+        `when`(service.apiVersion).thenReturn(102)
+        val processes = listOf("system_server", "com.miui.powerkeeper").map { process ->
+            mock(HookedTarget::class.java).also {
+                `when`(it.processName).thenReturn(process)
+                `when`(it.state).thenReturn(HookedTarget.State.UP_TO_DATE)
+            }
+        }
+        `when`(service.runningTargets).thenReturn(processes)
+        module.onServiceBind(service)
+        assertEquals(Activation.Active, module.framework.status)
+        `when`(service.runningTargets).thenThrow(UnsupportedOperationException())
+        module.refresh()
+        assertEquals(Activation.Connected, module.framework.status)
     }
 
     @Test fun failedReadThenRetry() {

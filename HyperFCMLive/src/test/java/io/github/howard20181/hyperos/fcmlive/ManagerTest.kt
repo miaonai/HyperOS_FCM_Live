@@ -2,7 +2,6 @@ package io.github.howard20181.hyperos.fcmlive
 
 import android.content.Context
 import android.content.Intent
-import io.github.libxposed.service.HookedTarget.State
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -52,11 +51,11 @@ class ManagerTest {
     }
 
     @Test fun activationRequiresBothTargetsAndCurrentCode() {
-        val system = mapOf("system_server" to State.UP_TO_DATE)
+        val system = mapOf("system_server" to true)
         assertEquals(Activation.Inactive, activation(emptyMap()))
         assertEquals(Activation.Partial, activation(system))
-        assertEquals(Activation.Restart, activation(system + ("com.miui.powerkeeper" to State.STALE)))
-        assertEquals(Activation.Active, activation(system + ("com.miui.powerkeeper" to State.UP_TO_DATE)))
+        assertEquals(Activation.Restart, activation(system + ("com.miui.powerkeeper" to false)))
+        assertEquals(Activation.Active, activation(system + ("com.miui.powerkeeper" to true)))
     }
 
     @Test fun defaultsAndSavedSettings() {

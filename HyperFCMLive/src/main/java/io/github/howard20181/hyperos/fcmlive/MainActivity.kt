@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.luminance
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
@@ -66,7 +67,7 @@ internal class Manager(private val app: Application) {
         val elapsed = System.currentTimeMillis() - prefs.getLong(key, 0)
         if (ui.autoUpdate && elapsed !in 0L until 86_400_000L && !updates.busy &&
             updates.step !in listOf(Step.Install, Step.Download)) {
-            prefs.edit().putLong(key, System.currentTimeMillis()).apply()
+            prefs.edit { putLong(key, System.currentTimeMillis()) }
             updates.check(ui.channel, automatic = true)
         }
     }
