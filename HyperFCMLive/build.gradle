@@ -1,5 +1,7 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
+    id 'org.jetbrains.kotlin.plugin.serialization'
 }
 
 def localProperties = new Properties()
@@ -31,7 +33,15 @@ if (hasReleaseSigning && !project.rootProject.file(releaseSigning.storeFile).isF
 }
 
 android {
-    compileSdk 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
     sourceSets.main.assets.srcDir rootProject.file('licenses')
 
     defaultConfig {
@@ -39,7 +49,7 @@ android {
         minSdkVersion 27
         targetSdkVersion 37
         versionCode rootProject.ext.commitCount
-        versionName "1.6.0"
+        versionName "2.0.0"
     }
 
     signingConfigs {
@@ -102,6 +112,12 @@ base {
 }
 
 dependencies {
+    def miuix = '0.9.5-rc06'
+    ['ui', 'preference', 'icons-symbol', 'blur', 'nav'].each { module ->
+        implementation "top.yukonga.miuix.kmp:miuix-${module}-android:${miuix}"
+    }
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
     compileOnly 'androidx.annotation:annotation:1.10.0'
     compileOnly 'io.github.libxposed:api:102.0.0'
     implementation 'io.github.libxposed:service:102.0.0'
