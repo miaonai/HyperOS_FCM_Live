@@ -183,7 +183,10 @@ private fun AppIcon(catalog: AppCatalog, app: AppItem) {
     val px = with(LocalDensity.current) { 40.dp.roundToPx() }
     val icon by produceState<Bitmap?>(null, app.id, app.updated, px) { value = catalog.icon(app, px) }
     Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(MiuixTheme.colorScheme.surfaceContainerHigh)) {
-        icon?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) }
+        val image = icon
+        if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize())
+        else Icon(rememberSymbolPainter(MiuixIcons.Symbol.GridView), null,
+            Modifier.align(Alignment.Center).size(24.dp), tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
     }
 }
 

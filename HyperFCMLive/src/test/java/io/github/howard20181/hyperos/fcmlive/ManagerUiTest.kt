@@ -40,7 +40,7 @@ class ManagerUiTest {
     }
 
     @Test fun navigateAndReadLicenses() {
-        ui.onNodeWithText("模块版本").assertIsDisplayed()
+        ui.onNodeWithText("模块版本  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
         capture("home")
         ui.onNodeWithText("已启用应用").performClick()
         ui.onNodeWithContentDescription("显示与排序").assertIsDisplayed()
@@ -52,7 +52,7 @@ class ManagerUiTest {
         capture("sort-menu")
         ui.onNodeWithText("安装时间").assertIsDisplayed().performClick()
         ui.onNodeWithText("设置").performClick()
-        ui.onNodeWithText("更新通道").assertIsDisplayed()
+        ui.onNodeWithText("更新通道").performScrollTo().assertIsDisplayed()
         capture("settings")
         ui.onNodeWithText("更新通道").performClick()
         capture("channels")
@@ -109,7 +109,7 @@ class ManagerUiTest {
     @Test
     @Config(sdk = [35])
     fun navigateWithShaderSupport() {
-        ui.onNodeWithText("模块版本").assertIsDisplayed()
+        ui.onNodeWithText("模块版本  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
         ui.onNodeWithText("设置").performClick()
         ui.onNodeWithText("自动放行 FCM 应用").assertIsDisplayed()
         ui.onNodeWithText("关于").performClick()
@@ -119,7 +119,7 @@ class ManagerUiTest {
     @Test
     @Config(sdk = [32], qualifiers = "zh-rCN-w360dp-h760dp-night-mdpi")
     fun darkHome() {
-        ui.onNodeWithText("模块版本").assertIsDisplayed()
+        ui.onNodeWithText("模块版本  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
         capture("home-dark")
     }
 }

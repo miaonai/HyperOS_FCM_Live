@@ -14,7 +14,7 @@
 | 目标系统 | 国行 HyperOS 3 / 4（Android 16 / 17） |
 | 运行环境 | Root，以及支持现代 libxposed API 101 及以上的 LSPosed |
 | 作用域 | 系统框架（`system`）和电量与性能（`com.miui.powerkeeper`） |
-| 管理界面 | MIUIX，支持跟随系统、浅色和深色主题 |
+| 管理界面 | MIUIX OS4 风格，悬浮底栏，支持跟随系统、浅色和深色主题 |
 
 ## 功能
 
