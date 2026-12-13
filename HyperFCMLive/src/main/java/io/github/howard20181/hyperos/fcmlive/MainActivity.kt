@@ -3,15 +3,16 @@ package io.github.howard20181.hyperos.fcmlive
 import android.app.Application
 import android.content.*
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.luminance
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
@@ -34,15 +35,19 @@ internal class Manager(private val app: Application) {
 
     init {
         scope.launch { os = withContext(Dispatchers.IO) { hyperOsVersion() } }
-        ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
+        val packages = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 catalog.reload(force = true)
             }
-        }, IntentFilter().apply {
+        }
+        val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addDataScheme("package")
-        }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
+        // Both actions are protected system broadcasts on older releases.
+        if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(packages, filter, Context.RECEIVER_NOT_EXPORTED)
+        else app.registerReceiver(packages, filter)
     }
 
     fun configure(next: Appearance) {
@@ -94,6 +99,9 @@ class MainActivity : ComponentActivity() {
                         isAppearanceLightStatusBars = light
                         isAppearanceLightNavigationBars = light
                     }
+                }
+                BackHandler(enabled = !model.ui.predictive) {
+                    if (!moveTaskToBack(true)) finish()
                 }
                 ManagerUi(model, ::open, ::update)
             }

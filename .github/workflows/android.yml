@@ -53,9 +53,9 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             unset ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
-            ./gradlew --no-daemon :HyperFCMLive:assembleDebug :HyperFCMLive:lintRelease :HyperFCMLive:testReleaseUnitTest
+            ./gradlew --no-daemon --continue :HyperFCMLive:assembleDebug :HyperFCMLive:lintRelease :HyperFCMLive:testReleaseUnitTest
           else
-            ./gradlew --no-daemon :HyperFCMLive:assembleRelease :HyperFCMLive:assembleDebug :HyperFCMLive:lintRelease :HyperFCMLive:testReleaseUnitTest
+            ./gradlew --no-daemon --continue :HyperFCMLive:assembleRelease :HyperFCMLive:assembleDebug :HyperFCMLive:lintRelease :HyperFCMLive:testReleaseUnitTest
           fi
 
       - name: Verify release APK
