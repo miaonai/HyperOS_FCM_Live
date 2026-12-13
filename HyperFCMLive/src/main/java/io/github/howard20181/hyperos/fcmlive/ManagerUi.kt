@@ -44,7 +44,8 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 private sealed interface Route : NavKey {
     @Serializable data object Main : Route
     @Serializable data object Credits : Route
-    @Serializable data class License(val apache: Boolean) : Route
+    @Serializable data object Contributors : Route
+    @Serializable data class License(val document: ProjectLicense) : Route
 }
 
 private enum class Tab(val title: Int) {
@@ -74,8 +75,11 @@ internal fun ManagerUi(model: Manager, open: (External) -> Unit, update: () -> U
         transition = if (predictive) NavTransitions.MiuixDefault else NavTransitions.None,
     ) {
         entry<Route.Main> { Shell(model, open, update, ::push) }
-        entry<Route.Credits> { CreditsPage(::back) { push(Route.License(true)) } }
-        entry<Route.License> { LicensePage(it.apache, ::back) }
+        entry<Route.Credits> {
+            CreditsPage(::back, { push(Route.Contributors) }, { push(Route.License(it)) }, open)
+        }
+        entry<Route.Contributors> { ContributorsPage(::back, open) }
+        entry<Route.License> { LicensePage(it.document, ::back) }
     }
     BackHandler(!predictive && stack.size > 1, ::back)
 }
@@ -166,7 +170,7 @@ private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, 
                     Tab.Settings -> SettingsPage(model)
                     Tab.About -> AboutPage(
                         index == current,
-                        { open(External.Source) }, { push(Route.License(false)) }, { push(Route.Credits) },
+                        { open(External.GitHub(REPO)) }, { push(Route.License(ProjectLicense.Gpl)) }, { push(Route.Credits) },
                     )
                 }
             }

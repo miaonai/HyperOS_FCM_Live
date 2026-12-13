@@ -81,8 +81,9 @@
     <string name="credits">Licenses and credits</string>
     <string name="contributors">Contributors</string>
     <string name="thanks">Acknowledgements</string>
-    <string name="references">Thanks to fcmfix and REAREye for FCM and GMS implementation references, and Sui and InstallerX-Revived for UI inspiration.</string>
-    <string name="libraries">Open source libraries</string>
+    <string name="third_party_licenses">Third-party licenses</string>
+    <string name="projects">Third-party projects</string>
+    <string name="upstream">Upstream projects</string>
     <string name="read_failed_file">Unable to read license</string>
     <string name="cancel">Cancel</string>
     <string name="confirm">Confirm</string>

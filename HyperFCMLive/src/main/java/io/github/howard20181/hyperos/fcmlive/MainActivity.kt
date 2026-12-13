@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
             External.Diagnostics -> launchExternal(Intent().setClassName(
                 "com.google.android.gms", "com.google.android.gms.gcm.GcmDiagnostics"
             ), R.string.diagnostics_unavailable)
-            External.Source -> launchExternal(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE)))
+            is External.GitHub -> launchExternal(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${action.path}")))
         }
     }
 
@@ -154,4 +154,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal enum class External { Diagnostics, Source }
+internal sealed interface External {
+    data object Diagnostics : External
+    data class GitHub(val path: String) : External
+}

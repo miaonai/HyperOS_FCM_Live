@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,7 +25,6 @@ import androidx.compose.ui.geometry.Offset
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -37,8 +35,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.*
@@ -293,7 +289,7 @@ internal fun AboutPage(active: Boolean, source: () -> Unit, license: () -> Unit,
                         startAction = { Glyph(remember { MiuixIcons.Symbol.Link.toImageVector() }) })
                     ArrowPreference(title = stringResource(R.string.license), onClick = license,
                         startAction = { Glyph(remember { MiuixIcons.Symbol.Document.toImageVector() }) },
-                        endActions = { Text("GPLv3", color = MiuixTheme.colorScheme.onSurfaceVariantSummary) })
+                        endActions = { Text(ProjectLicense.Gpl.title, color = MiuixTheme.colorScheme.onSurfaceVariantSummary) })
                     ArrowPreference(title = stringResource(R.string.credits), onClick = credits,
                         startAction = { Glyph(remember { MiuixIcons.Symbol.Info.toImageVector() }) })
                 }
@@ -344,49 +340,4 @@ private fun AboutBackground(active: Boolean) {
             drawRect(fade)
         }
     })
-}
-
-@Composable
-internal fun CreditsPage(back: () -> Unit, license: () -> Unit) {
-    Page(stringResource(R.string.credits), back) {
-        item {
-            SmallTitle(stringResource(R.string.contributors))
-            Card(group) {
-                BasicComponent(title = "Howard20181 · zuohl · miaonai\n793354162 · E3N-glotm")
-                BasicComponent(title = stringResource(R.string.thanks), summary = stringResource(R.string.references))
-            }
-        }
-        item {
-            SmallTitle(stringResource(R.string.libraries))
-            Card(group) {
-                ArrowPreference(title = "Apache License 2.0",
-                    summary = "MIUIX · AndroidX · Compose · Kotlin · kotlinx.coroutines · kotlinx.serialization · libxposed · MaterialKolor",
-                    onClick = license)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun LicensePage(apache: Boolean, back: () -> Unit) {
-    val context = LocalContext.current
-    val file = if (apache) "miuix-Apache-2.0.txt" else "LICENSE"
-    val text by produceState<List<String>?>(null, file) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                context.assets.open(file).bufferedReader().use { it.readText() }
-                    .replace("\r", "").split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }
-            }.getOrDefault(emptyList())
-        }
-    }
-    Page(if (apache) "Apache License 2.0" else "GPLv3", back) {
-        val paragraphs = text
-        when {
-            paragraphs == null -> item { InfiniteProgressIndicator(Modifier.padding(24.dp)) }
-            paragraphs.isEmpty() -> item { BasicComponent(title = stringResource(R.string.read_failed_file)) }
-            else -> items(paragraphs, contentType = { "paragraph" }) {
-                Text(it, Modifier.padding(horizontal = 24.dp, vertical = 6.dp), style = MiuixTheme.textStyles.body2)
-            }
-        }
-    }
 }

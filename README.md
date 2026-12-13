@@ -44,7 +44,7 @@
 
 ## 贡献者与致谢
 
-贡献者：Howard20181、zuohl、miaonai、793354162、E3N-glotm。
+贡献者：[MiaoNai](https://github.com/miaonai)、[Howard Wu](https://github.com/Howard20181)、[zuohl](https://github.com/zuohl)、[793354162](https://github.com/793354162)、[E3N](https://github.com/E3N-glotm)。
 
 国行 GMS 限制处理参考 [REAREye 的 GMSUnlockModule](https://github.com/killerprojecte/REAREye/blob/e1e3b2fdb139304eb03c42194fcb3c11b8e65c37/app/src/main/java/hk/uwu/reareye/hook/scopes/system/modules/misc/GMSUnlockModule.kt)。
 
@@ -54,4 +54,4 @@ FCM 相关实现参考 [kooritea/fcmfix](https://github.com/kooritea/fcmfix)；�
 
 应用界面和 Hook 实现位于 `HyperFCMLive`，隐藏 API 桥接位于 `hiddenapi`。构建、测试和签名配置见 [Android CI](.github/workflows/android.yml)。
 
-本项目采用 [GPLv3](LICENSE) 开源。
+本项目采用 [GNU GPL v3](LICENSE) 开源。

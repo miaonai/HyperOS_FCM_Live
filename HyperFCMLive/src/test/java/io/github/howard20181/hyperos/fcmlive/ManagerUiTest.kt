@@ -71,12 +71,41 @@ class ManagerUiTest {
         ui.onAllNodesWithText("关于").assertCountEquals(1)
         capture("about")
         ui.onNodeWithText("第三方许可证与致谢").performClick()
-        ui.onNodeWithText("Apache License 2.0").assertIsDisplayed()
+        ui.onNodeWithText("第三方许可证").assertIsDisplayed()
+        ui.onNodeWithText("第三方项目").assertIsDisplayed()
+        capture("credits")
+        ui.onNodeWithText("贡献者").performClick()
+        ui.onNodeWithText("MiaoNai").assertIsDisplayed()
+        ui.onNodeWithText("@E3N-glotm").assertIsDisplayed()
+        capture("contributors")
+        ui.onNodeWithText("@miaonai").performClick()
+        ui.runOnIdle {
+            org.junit.Assert.assertEquals("https://github.com/miaonai", shadowOf(ui.activity).nextStartedActivity.dataString)
+        }
         ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithText("MIUIX").performClick()
+        ui.runOnIdle {
+            org.junit.Assert.assertEquals("https://github.com/compose-miuix-ui/miuix",
+                shadowOf(ui.activity).nextStartedActivity.dataString)
+        }
+        ui.onAllNodesWithText("Apache License 2.0").onFirst().performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Version 2.0, January 2004", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        capture("apache")
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithText("MIT License").performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Jordon de Hoog", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithText("GNU GPL v3").assertIsDisplayed()
         ui.onNodeWithText("开源协议").performClick()
         ui.waitUntil(5_000) {
             ui.onAllNodesWithText("GNU GENERAL PUBLIC LICENSE", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+        capture("gpl")
     }
 
     @Test
