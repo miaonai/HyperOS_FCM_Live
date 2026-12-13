@@ -10,10 +10,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
@@ -22,9 +22,11 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.blur.*
+import top.yukonga.miuix.kmp.glass.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.nav.core.*
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -43,6 +45,18 @@ private sealed interface Route : NavKey {
 private enum class Tab(val title: Int) {
     Home(R.string.home), Apps(R.string.apps), Settings(R.string.settings), About(R.string.about),
 }
+
+private val LocalBarPadding = compositionLocalOf { PaddingValues() }
+internal val LocalPageBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+@Composable
+private fun scene(): LayerBackdrop? =
+    if (Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()) {
+        rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+    } else null
+
+private fun Modifier.recordScene(layer: LayerBackdrop?): Modifier =
+    if (layer != null && Build.VERSION.SDK_INT >= 33) layerBackdrop(layer) else this
 
 @Composable
 internal fun ManagerUi(model: Manager, open: (External) -> Unit, update: () -> Unit) {
@@ -85,6 +99,10 @@ private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, 
             MiuixIcons.Symbol.Settings, MiuixIcons.Symbol.Info).map { it.toImageVector() }
     }
     val snackbar = remember { SnackbarHostState() }
+    val scene = scene()
+    val tabs = Tab.entries.mapIndexed { index, tab ->
+        GlassNavigationItem(icons[index], stringResource(tab.title))
+    }
     val context = LocalContext.current
     LaunchedEffect(model, context) {
         for (id in model.module.messages) snackbar.showSnackbar(context.getString(id))
@@ -93,28 +111,32 @@ private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, 
         modifier = Modifier.fillMaxSize().imePadding(),
         snackbarHost = { SnackbarHost(state = snackbar) },
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEachIndexed { index, tab ->
-                    NavigationBarItem(
-                        selected = current == index, onClick = { select(tab) },
-                        icon = icons[index], label = stringResource(tab.title),
-                    )
-                }
+            val safe = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                contentAlignment = Alignment.BottomCenter) {
+                GlassNavigationBar(
+                    items = tabs, selectedIndex = current, onSelect = { select(Tab.entries[it]) },
+                    backdrop = scene, defaultWindowInsetsPadding = false,
+                    style = GlassDefaults.style(MiuixTheme.colorScheme.surface.luminance() < 0.5f),
+                    modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth()
+                        .padding(horizontal = 24.dp).padding(top = 20.dp, bottom = maxOf(24.dp, safe + 8.dp)),
+                )
             }
         },
     ) { insets ->
-        val clearance = PaddingValues(bottom = insets.calculateBottomPadding())
-        HorizontalPager(
-            state = pager, overscrollEffect = null,
-            modifier = Modifier.fillMaxSize().padding(clearance).consumeWindowInsets(clearance),
-        ) { index ->
-            when (Tab.entries[index]) {
-                Tab.Home -> HomePage(model, { select(Tab.Apps) }, { open(External.Diagnostics) }, update)
-                Tab.Apps -> AppsPage(model, index == current)
-                Tab.Settings -> SettingsPage(model)
-                Tab.About -> AboutPage(
-                    { open(External.Source) }, { push(Route.License(false)) }, { push(Route.Credits) },
-                )
+        CompositionLocalProvider(LocalBarPadding provides insets, LocalPageBackdrop provides scene) {
+            HorizontalPager(
+                state = pager, overscrollEffect = null,
+                modifier = Modifier.fillMaxSize().recordScene(scene).background(MiuixTheme.colorScheme.surface),
+            ) { index ->
+                when (Tab.entries[index]) {
+                    Tab.Home -> HomePage(model, { select(Tab.Apps) }, { open(External.Diagnostics) }, update)
+                    Tab.Apps -> AppsPage(model, index == current)
+                    Tab.Settings -> SettingsPage(model)
+                    Tab.About -> AboutPage(
+                        { open(External.Source) }, { push(Route.License(false)) }, { push(Route.Credits) },
+                    )
+                }
             }
         }
     }
@@ -126,55 +148,51 @@ internal fun Page(
     back: (() -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
     actions: @Composable RowScope.() -> Unit = {},
+    overlay: @Composable BoxScope.(LayerBackdrop?) -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val behavior = MiuixScrollBehavior()
     val surface = MiuixTheme.colorScheme.surface
-    val backdrop = if (Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()) {
-        rememberLayerBackdrop(backgroundColor = surface)
-    } else null
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val backdrop = scene()
+    val bar = LocalBarPadding.current
+    val direction = LocalLayoutDirection.current
+    val scrolled by remember(state) { derivedStateOf { state.canScrollBackward } }
+    BoxWithConstraints(Modifier.fillMaxSize().background(surface), contentAlignment = Alignment.TopCenter) {
         val wide = maxWidth >= 840.dp || (maxWidth >= 600.dp && maxHeight < maxWidth * 1.2f)
         Scaffold(
             modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(),
             topBar = {
-                Box {
-                    if (backdrop != null && Build.VERSION.SDK_INT >= 33) {
-                        Box(Modifier.matchParentSize().textureBlur(
-                            backdrop = backdrop, shape = RectangleShape, blurRadius = 25f,
-                            colors = BlurDefaults.blurColors(
-                                blendColors = listOf(BlendColorEntry(color = surface.copy(alpha = 0.8f))),
-                            ),
-                        ))
-                    }
-                    TopAppBar(
-                        title = title, expandable = !wide,
-                        color = if (backdrop == null) surface else Color.Transparent,
-                        scrollBehavior = behavior,
-                        navigationIcon = {
-                            if (back != null) IconButton(onClick = back) {
-                                Icon(rememberSymbolPainter(MiuixIcons.Symbol.Back),
-                                    stringResource(R.string.back), Modifier.size(24.dp))
-                            }
-                        },
-                        actions = actions,
-                    )
-                }
+                GlassTopAppBar(
+                    title = title, expandable = !wide, isContentScrolled = scrolled,
+                    backdrop = backdrop, progressiveBlur = true, scrollBehavior = behavior,
+                    style = GlassDefaults.style(surface.luminance() < 0.5f),
+                    navigationIcon = {
+                        if (back != null) GlassIconButton(onClick = back) {
+                            Icon(rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
+                                stringResource(R.string.back), Modifier.size(28.dp))
+                        }
+                    },
+                    actions = actions,
+                )
             },
         ) { insets ->
             LazyColumn(
-                state = state, contentPadding = insets, overscrollEffect = null,
-                modifier = Modifier.fillMaxSize()
-                    .then(if (backdrop != null && Build.VERSION.SDK_INT >= 33) Modifier.layerBackdrop(backdrop) else Modifier)
+                state = state, overscrollEffect = null,
+                contentPadding = PaddingValues(
+                    start = insets.calculateStartPadding(direction), end = insets.calculateEndPadding(direction),
+                    top = insets.calculateTopPadding() + 12.dp,
+                    bottom = maxOf(bar.calculateBottomPadding(), insets.calculateBottomPadding() + 16.dp),
+                ),
+                modifier = Modifier.fillMaxSize().recordScene(backdrop)
                     .background(surface)
                     .scrollEndHaptic()
                     .overScrollVertical(onOffsetChanged = { behavior.state.overscrollOffset = it })
                     .nestedScroll(behavior.nestedScrollConnection),
             ) {
                 content()
-                item(contentType = "bottom") { Spacer(Modifier.height(16.dp)) }
             }
         }
+        overlay(backdrop)
     }
 }
 

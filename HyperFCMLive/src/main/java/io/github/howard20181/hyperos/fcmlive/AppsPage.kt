@@ -8,7 +8,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.*
-import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.*
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.*
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -49,6 +49,8 @@ internal fun AppsPage(model: Manager, active: Boolean) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rows = remember(sorted, policy, query) { policy?.let { sorted?.visible(query, it) } }
     val keyboard = LocalSoftwareKeyboardController.current
+    val anchor = rememberGlassPopupAnchor()
+    var menuOpen by remember { mutableStateOf(false) }
     var selecting by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
     fun close() {
@@ -81,14 +83,31 @@ internal fun AppsPage(model: Manager, active: Boolean) {
                     },
                 )
             }
-            IconButton(onClick = { if (expanded) close() else expanded = true }) {
+            GlassIconButton(onClick = { if (expanded) close() else expanded = true }) {
                 Icon(rememberSymbolPainter(if (expanded) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search),
-                    stringResource(if (expanded) R.string.cancel else R.string.search), Modifier.size(24.dp))
+                    stringResource(if (expanded) R.string.cancel else R.string.search), Modifier.size(28.dp))
             }
-            SortMenu(model, rows != null) {
-                selecting = it
-                confirming = true
+            Spacer(Modifier.width(8.dp))
+            GlassIconButton(
+                onClick = { keyboard?.hide(); menuOpen = true },
+                modifier = Modifier.glassPopupAnchor(anchor, GlassTopAppBarDefaults.ButtonSize / 2, floating = true),
+            ) {
+                Icon(rememberSymbolPainter(MiuixIcons.Symbol.Sort1), stringResource(R.string.sort),
+                    Modifier.size(28.dp).glassPopupAnchorContent(anchor))
             }
+        },
+        overlay = { backdrop ->
+            GlassIconDropdownMenu(
+                show = menuOpen, onDismissRequest = { menuOpen = false }, anchor = anchor,
+                anchorContent = {
+                    Icon(rememberSymbolPainter(MiuixIcons.Symbol.Sort1), null, Modifier.size(28.dp))
+                },
+                entries = sortOptions(model, rows != null) {
+                    selecting = it
+                    confirming = true
+                },
+                backdrop = backdrop, collapseOnSelection = true,
+            )
         },
     ) {
         if (model.catalog.failed) item {
@@ -114,9 +133,14 @@ internal fun AppsPage(model: Manager, active: Boolean) {
                     Text(stringResource(R.string.managed), Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp),
                         style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
-                items(rows, key = { it.id }, contentType = { "app" }) { app ->
+                itemsIndexed(rows, key = { _, app -> app.id }, contentType = { _, _ -> "app" }) { index, app ->
                     val checked = policy.enabled(app)
-                    Card(group.zIndex(if (checked) 1f else 0f).animateItem()) {
+                    val top = if (index == 0) CardDefaults.CornerRadius else 0.dp
+                    val bottom = if (index == rows.lastIndex) CardDefaults.CornerRadius else 0.dp
+                    val shape = RoundedCornerShape(top, top, bottom, bottom)
+                    Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth()
+                        .zIndex(if (checked) 1f else 0f).animateItem(fadeInSpec = null, fadeOutSpec = null)
+                        .clip(shape).background(MiuixTheme.colorScheme.surfaceContainer)) {
                         SwitchPreference(
                             title = app.label, summary = if (ui.packageName) app.id else null,
                             checked = checked, enabled = !(policy.auto && app.fcm),
@@ -164,9 +188,9 @@ private fun AppIcon(catalog: AppCatalog, app: AppItem) {
 }
 
 @Composable
-private fun SortMenu(model: Manager, ready: Boolean, confirm: (Boolean) -> Unit) {
+private fun sortOptions(model: Manager, ready: Boolean, confirm: (Boolean) -> Unit): List<DropdownEntry> {
     val ui = model.ui
-    val entries = listOf(
+    return listOf(
         DropdownEntry(listOf(
             DropdownItem(text = stringResource(R.string.show_fcm), selected = ui.badge,
                 onClick = { model.configure(ui.copy(badge = !ui.badge)) }),
@@ -184,7 +208,4 @@ private fun SortMenu(model: Manager, ready: Boolean, confirm: (Boolean) -> Unit)
             DropdownItem(text = stringResource(R.string.clear_all), enabled = ready, onClick = { confirm(false) }),
         )),
     )
-    OverlayIconDropdownMenu(entries = entries, collapseOnSelection = true) {
-        Icon(rememberSymbolPainter(MiuixIcons.Symbol.Sort1), stringResource(R.string.sort), Modifier.size(24.dp))
-    }
 }

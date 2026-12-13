@@ -113,7 +113,7 @@ base {
 
 dependencies {
     def miuix = '0.9.5-rc06'
-    ['ui', 'preference', 'icons-symbol', 'blur', 'nav'].each { module ->
+    ['ui', 'preference', 'icons-symbol', 'blur', 'glass', 'nav'].each { module ->
         implementation "top.yukonga.miuix.kmp:miuix-${module}-android:${miuix}"
     }
     implementation 'androidx.activity:activity-compose:1.13.0'

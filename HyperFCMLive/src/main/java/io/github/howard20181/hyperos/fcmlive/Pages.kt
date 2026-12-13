@@ -12,6 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -46,6 +53,58 @@ private fun InfoLine(label: Int, value: String?) {
 }
 
 @Composable
+private fun ModuleCard(status: Activation) {
+    val colors = MiuixTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    val active = status == Activation.Active
+    val pending = status == Activation.Connected
+    val tint = when {
+        active -> if (dark) Color(0xFF53DE91) else Color(0xFF19B86F)
+        pending -> colors.primary
+        else -> colors.error
+    }
+    val background = when {
+        active -> if (dark) Color(0xFF15392A) else Color(0xFFDEF8E9)
+        pending -> colors.tertiaryContainer
+        else -> if (dark) Color(0xFF3A1C21) else Color(0xFFFDEBEC)
+    }
+    Card(group, colors = CardDefaults.defaultColors(color = background)) {
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomEnd) {
+                Icon(remember(active) {
+                    (if (active) MiuixIcons.Symbol.SecurityStatus else MiuixIcons.Symbol.Info).toImageVector()
+                }, null, Modifier.offset(x = 30.dp, y = 34.dp).requiredSize(146.dp),
+                    tint = tint.copy(alpha = 0.32f))
+            }
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                Text(stringResource(status.title), style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(status.hint), Modifier.padding(top = 4.dp, end = 62.dp),
+                    style = MiuixTheme.textStyles.body2, color = colors.onSurface.copy(alpha = 0.75f))
+                Spacer(Modifier.height(30.dp))
+                Text(stringResource(R.string.module_version) + "  " + version(),
+                    style = MiuixTheme.textStyles.body2, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Metric(modifier: Modifier, title: Int, value: String?, action: (() -> Unit)? = null) {
+    Card(modifier.fillMaxHeight(), insideMargin = PaddingValues(16.dp),
+        onClick = action, showIndication = action != null,
+        pressFeedbackType = if (action == null) PressFeedbackType.None else PressFeedbackType.Tilt) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(title), Modifier.weight(1f), style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontWeight = FontWeight.Medium)
+            if (action != null) Icon(remember { MiuixIcons.Symbol.ChevronForward.toImageVector() }, null,
+                Modifier.size(16.dp), tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+        }
+        Text(value ?: "—", Modifier.padding(top = 4.dp), style = MiuixTheme.textStyles.title2,
+            fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
 internal fun HomePage(model: Manager, apps: () -> Unit, diagnostics: () -> Unit, update: () -> Unit) {
     val framework = model.module.framework
     val status = framework.status
@@ -55,40 +114,11 @@ internal fun HomePage(model: Manager, apps: () -> Unit, diagnostics: () -> Unit,
         if (policy != null && installed != null) installed.count(policy::enabled) else null
     }
     Page(stringResource(R.string.app_name)) {
+        item { ModuleCard(status) }
         item {
-            val colors = MiuixTheme.colorScheme
-            Card(group) {
-                Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(
-                    listOf(colors.tertiaryContainer, colors.surfaceContainer)
-                )).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(remember(status) {
-                        (if (status == Activation.Active) MiuixIcons.Symbol.SecurityStatus
-                        else MiuixIcons.Symbol.Info).toImageVector()
-                    }, null, Modifier.size(36.dp), tint = colors.primary)
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text(stringResource(status.title), style = MiuixTheme.textStyles.title3)
-                        Text(stringResource(status.hint), Modifier.padding(top = 3.dp),
-                            style = MiuixTheme.textStyles.footnote1, color = colors.onSurfaceVariantSummary)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                InfoLine(R.string.module_version, version())
-                InfoLine(R.string.api, framework.api?.toString())
-                Spacer(Modifier.height(4.dp))
-            }
-        }
-        item {
-            Card(group) {
-                ArrowPreference(
-                    title = stringResource(R.string.enabled_apps),
-                    startAction = { Glyph(remember { MiuixIcons.Symbol.GridView.toImageVector() }) },
-                    endActions = {
-                        Text(count?.toString() ?: "—", style = MiuixTheme.textStyles.title3,
-                            color = MiuixTheme.colorScheme.primary)
-                    },
-                    onClick = apps,
-                )
+            Row(group.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Metric(Modifier.weight(1f), R.string.enabled_apps, count?.toString(), apps)
+                Metric(Modifier.weight(1f), R.string.api, framework.api?.toString())
             }
         }
         item {
@@ -151,7 +181,8 @@ internal fun SettingsPage(model: Manager) {
         item {
             SmallTitle(stringResource(R.string.appearance))
             Card(group) {
-                OverlayDropdownPreference(
+                GlassDropdownPreference(
+                    backdrop = LocalPageBackdrop.current,
                     title = stringResource(R.string.theme),
                     items = listOf(stringResource(R.string.system), stringResource(R.string.light), stringResource(R.string.dark)),
                     selectedIndex = config.mode, onSelectedIndexChange = { model.configure(config.copy(mode = it)) },
@@ -183,7 +214,8 @@ internal fun SettingsPage(model: Manager) {
                     title = stringResource(R.string.auto_check), summary = stringResource(R.string.auto_check_hint),
                     checked = config.autoUpdate, onCheckedChange = { model.configure(config.copy(autoUpdate = it)) },
                 )
-                OverlayDropdownPreference(
+                GlassDropdownPreference(
+                    backdrop = LocalPageBackdrop.current,
                     title = stringResource(R.string.channel),
                     items = UpdateChannel.entries.map { stringResource(it.label) },
                     selectedIndex = config.channel.ordinal, enabled = !model.updates.busy,
@@ -213,12 +245,18 @@ internal fun AboutPage(source: () -> Unit, license: () -> Unit, credits: () -> U
         item {
             val colors = MiuixTheme.colorScheme
             Column(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(
-                    listOf(colors.surface, colors.tertiaryContainer, colors.surface)
-                )).padding(vertical = 36.dp),
+                Modifier.fillMaxWidth().drawBehind {
+                    val radius = size.height * 0.55f
+                    // Soft colours from the launcher artwork, faded at the edges.
+                    listOf(Color(0xFF46B8FF), Color(0xFF9C79FC), Color(0xFFFF858A)).forEachIndexed { i, color ->
+                        val center = Offset(size.width * (0.30f + 0.20f * i), size.height * (if (i == 1) 0.54f else 0.4f))
+                        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.22f), Color.Transparent),
+                            center, radius), radius, center)
+                    }
+                }.padding(vertical = 44.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.size(92.dp).clip(RoundedCornerShape(23.dp))
+                Box(Modifier.size(100.dp).clip(RoundedCornerShape(25.dp))
                     .background(androidx.compose.ui.res.colorResource(R.color.icon_background))) {
                     Image(painterResource(R.drawable.ic_launcher_artwork), null, Modifier.fillMaxSize().scale(1.5f))
                 }
