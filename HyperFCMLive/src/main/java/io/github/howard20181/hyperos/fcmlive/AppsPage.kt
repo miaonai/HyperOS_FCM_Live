@@ -3,6 +3,8 @@ package io.github.howard20181.hyperos.fcmlive
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -60,22 +62,16 @@ internal fun AppsPage(model: Manager, active: Boolean) {
         title = stringResource(R.string.apps),
         state = list,
         actions = {
-            IconButton(onClick = { if (expanded) close() else expanded = true }) {
-                Icon(rememberSymbolPainter(if (expanded) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search),
-                    stringResource(if (expanded) R.string.cancel else R.string.search), Modifier.size(24.dp))
-            }
-            SortMenu(model, rows != null) {
-                selecting = it
-                confirming = true
-            }
-        },
-        search = {
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(
+                visible = expanded, modifier = Modifier.weight(1f, fill = false),
+                enter = expandHorizontally(expandFrom = Alignment.End),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.End),
+            ) {
                 InputField(
                     query = query, onQueryChange = { query = it; list.requestScrollToItem(0) },
                     onSearch = { keyboard?.hide() }, label = stringResource(R.string.search),
                     expanded = expanded && active, onExpandedChange = {},
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
                     leadingIcon = { Icon(rememberSymbolPainter(MiuixIcons.Symbol.Search), null, Modifier.size(20.dp)) },
                     trailingIcon = {
                         if (query.isNotEmpty()) IconButton(onClick = { query = ""; list.requestScrollToItem(0) }) {
@@ -84,6 +80,14 @@ internal fun AppsPage(model: Manager, active: Boolean) {
                         }
                     },
                 )
+            }
+            IconButton(onClick = { if (expanded) close() else expanded = true }) {
+                Icon(rememberSymbolPainter(if (expanded) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search),
+                    stringResource(if (expanded) R.string.cancel else R.string.search), Modifier.size(24.dp))
+            }
+            SortMenu(model, rows != null) {
+                selecting = it
+                confirming = true
             }
         },
     ) {

@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.*
@@ -70,13 +71,14 @@ private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, 
     fun select(tab: Tab) {
         navigation?.cancel()
         requested = tab.ordinal
-        navigation = scope.launch {
+        navigation = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 pager.scrollToPage(tab.ordinal)
             } finally {
                 if (navigation === coroutineContext[Job]) requested = null
             }
         }
+        navigation?.start()
     }
     val icons = remember {
         listOf(MiuixIcons.Symbol.HomeScreen, MiuixIcons.Symbol.GridView,
@@ -124,7 +126,6 @@ internal fun Page(
     back: (() -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
     actions: @Composable RowScope.() -> Unit = {},
-    search: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val behavior = MiuixScrollBehavior()
@@ -156,7 +157,7 @@ internal fun Page(
                                     stringResource(R.string.back), Modifier.size(24.dp))
                             }
                         },
-                        actions = actions, bottomContent = search,
+                        actions = actions,
                     )
                 }
             },

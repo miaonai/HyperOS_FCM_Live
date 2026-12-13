@@ -2,8 +2,15 @@ package io.github.howard20181.hyperos.fcmlive
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.ServiceInfo
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import io.github.libxposed.service.XposedService
+import org.mockito.Mockito
+import org.robolectric.Shadows.shadowOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,7 +20,9 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "zh-rCN-w412dp-h892dp-mdpi")
+// Bitmap Canvas cannot draw MIUIX RuntimeShader masks. Exercise its software
+// fallback for snapshots and the modern API separately for navigation.
+@Config(sdk = [32], qualifiers = "zh-rCN-w412dp-h892dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ManagerUiTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
@@ -60,7 +69,53 @@ class ManagerUiTest {
     }
 
     @Test
-    @Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h760dp-night-mdpi")
+    fun manageDetectedSystemApp() {
+        val app = ui.activity.application as ManagerApplication
+        val service = Mockito.mock(XposedService::class.java)
+        val prefs = app.getSharedPreferences("test-policy", Context.MODE_PRIVATE)
+        Mockito.`when`(service.getRemotePreferences(Prefs.GROUP_CONFIG)).thenReturn(prefs)
+        Mockito.`when`(service.apiVersion).thenReturn(101)
+        val id = "org.example.mail"
+        ui.runOnIdle {
+            shadowOf(app.packageManager).installPackage(PackageInfo().apply pkg@{
+                packageName = id
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = id
+                    nonLocalizedLabel = "Example Mail"
+                    flags = ApplicationInfo.FLAG_SYSTEM
+                }
+                services = arrayOf(ServiceInfo().apply {
+                    packageName = id
+                    name = "com.google.firebase.messaging.FirebaseMessagingService"
+                    applicationInfo = this@pkg.applicationInfo
+                })
+            })
+            app.manager.module.onServiceBind(service)
+            app.manager.catalog.reload(force = true)
+        }
+        ui.onNodeWithText("已启用应用").performClick()
+        ui.waitUntil(10_000) { ui.onAllNodesWithText(id).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText(id).performClick()
+        ui.waitUntil(5_000) { id in Prefs.readAllowlist(prefs) }
+        capture("apps-selected")
+        ui.onNodeWithContentDescription("显示与排序").performClick()
+        ui.onNodeWithText("显示包名").performClick()
+        ui.onNodeWithText(id).assertDoesNotExist()
+        ui.onNodeWithText("Example Mail").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [35])
+    fun navigateWithShaderSupport() {
+        ui.onNodeWithText("模块版本").assertIsDisplayed()
+        ui.onNodeWithText("设置").performClick()
+        ui.onNodeWithText("自动放行 FCM 应用").assertIsDisplayed()
+        ui.onNodeWithText("关于").performClick()
+        ui.onNodeWithText("查看源代码").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [32], qualifiers = "zh-rCN-w360dp-h760dp-night-mdpi")
     fun darkHome() {
         ui.onNodeWithText("模块版本").assertIsDisplayed()
         capture("home-dark")
