@@ -1,0 +1,145 @@
+package io.github.howard20181.hyperos.fcmlive
+
+import android.app.Application
+import android.content.*
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.luminance
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.*
+import top.yukonga.miuix.kmp.theme.*
+
+class ManagerApplication : Application() {
+    internal val manager by lazy { Manager(this) }
+}
+
+internal class Manager(private val app: Application) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val prefs = app.getSharedPreferences("ui_settings", Context.MODE_PRIVATE)
+    val module = ModuleStore(app, scope)
+    val catalog = AppCatalog(app, scope)
+    val updates = Updates(app, scope)
+    var ui by mutableStateOf(Appearance.load(prefs))
+        private set
+    var os by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        scope.launch { os = withContext(Dispatchers.IO) { hyperOsVersion() } }
+        ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                catalog.reload(force = true)
+            }
+        }, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    fun configure(next: Appearance) {
+        if (ui.channel != next.channel) {
+            if (updates.busy) return
+            updates.reset()
+        }
+        next.save(prefs)
+        ui = next
+    }
+
+    fun onStart() {
+        catalog.reload()
+        module.refresh()
+        val key = "lastCheck_" + ui.channel.name
+        val elapsed = System.currentTimeMillis() - prefs.getLong(key, 0)
+        if (ui.autoUpdate && elapsed !in 0L until 86_400_000L && !updates.busy &&
+            updates.step !in listOf(Step.Install, Step.Download)) {
+            prefs.edit().putLong(key, System.currentTimeMillis()).apply()
+            updates.check(ui.channel, automatic = true)
+        }
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private val manager get() = (application as ManagerApplication).manager
+    private val permission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (packageManager.canRequestPackageInstalls()) install()
+        else manager.module.messages.trySend(R.string.install_permission)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val model = manager
+        setContent {
+            val mode = model.ui.mode
+            val controller = remember(mode) {
+                ThemeController(when (mode) {
+                    1 -> ColorSchemeMode.Light
+                    2 -> ColorSchemeMode.Dark
+                    else -> ColorSchemeMode.System
+                })
+            }
+            MiuixTheme(controller = controller) {
+                val light = MiuixTheme.colorScheme.surface.luminance() > 0.5f
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = light
+                        isAppearanceLightNavigationBars = light
+                    }
+                }
+                ManagerUi(model, ::open, ::update)
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        manager.onStart()
+    }
+
+    private fun open(action: External) {
+        when (action) {
+            External.Diagnostics -> launchExternal(Intent().setClassName(
+                "com.google.android.gms", "com.google.android.gms.gcm.GcmDiagnostics"
+            ), R.string.diagnostics_unavailable)
+            External.Source -> launchExternal(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE)))
+        }
+    }
+
+    private fun launchExternal(intent: Intent, error: Int = R.string.open_failed) {
+        try {
+            startActivity(intent)
+        } catch (_: RuntimeException) {
+            manager.module.messages.trySend(error)
+        }
+    }
+
+    private fun update() {
+        val updates = manager.updates
+        when (updates.step) {
+            Step.Download -> updates.download()
+            Step.Install -> if (packageManager.canRequestPackageInstalls()) install() else {
+                try {
+                    permission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                } catch (_: RuntimeException) {
+                    manager.module.messages.trySend(R.string.install_permission)
+                }
+            }
+            else -> updates.check(manager.ui.channel)
+        }
+    }
+
+    private fun install() {
+        lifecycleScope.launch { manager.updates.installer()?.let { launchExternal(it) } }
+    }
+}
+
+internal enum class External { Diagnostics, Source }

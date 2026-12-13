@@ -118,6 +118,7 @@ dependencies {
     }
     implementation 'androidx.activity:activity-compose:1.13.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0'
     compileOnly 'androidx.annotation:annotation:1.10.0'
     compileOnly 'io.github.libxposed:api:102.0.0'
     implementation 'io.github.libxposed:service:102.0.0'
