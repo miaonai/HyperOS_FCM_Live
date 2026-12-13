@@ -24,10 +24,10 @@ class ManagerTest {
     @Test fun defaultListAndSearch() {
         val policy = Policy(setOf(c.id))
         assertEquals(listOf(a, b), installed.visible("", policy))
-        assertEquals(listOf(c), installed.visible("HIDDEN", policy))
+        assertTrue(installed.visible("HIDDEN", policy).isEmpty())
         assertEquals(listOf(a), installed.visible("alpha", policy))
         assertTrue(installed.visible("missing", policy).isEmpty())
-        assertEquals(listOf(c, a, b), installed.visible("com.", policy))
+        assertEquals(listOf(a, b), installed.visible("com.", policy))
     }
 
     @Test fun allSortOrdersAndReverseKeepEnabledAppsFirst() {

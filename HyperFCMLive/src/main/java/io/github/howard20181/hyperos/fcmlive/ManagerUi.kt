@@ -2,6 +2,8 @@ package io.github.howard20181.hyperos.fcmlive
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -46,7 +48,7 @@ private enum class Tab(val title: Int) {
     Home(R.string.home), Apps(R.string.apps), Settings(R.string.settings), About(R.string.about),
 }
 
-private val LocalBarPadding = compositionLocalOf { PaddingValues() }
+internal val LocalBarPadding = compositionLocalOf { PaddingValues() }
 internal val LocalPageBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 @Composable
@@ -83,11 +85,16 @@ private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, 
     var navigation by remember { mutableStateOf<Job?>(null) }
     val current = requested ?: pager.currentPage
     fun select(tab: Tab) {
+        if (tab.ordinal == current && !pager.isScrollInProgress) return
         navigation?.cancel()
         requested = tab.ordinal
         navigation = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                pager.scrollToPage(tab.ordinal)
+                val distance = kotlin.math.abs(pager.currentPage - tab.ordinal)
+                pager.animateScrollToPage(
+                    tab.ordinal,
+                    animationSpec = tween(if (distance > 2) 400 else 300, easing = EaseInOut),
+                )
             } finally {
                 if (navigation === coroutineContext[Job]) requested = null
             }
@@ -111,16 +118,27 @@ private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, 
         modifier = Modifier.fillMaxSize().imePadding(),
         snackbarHost = { SnackbarHost(state = snackbar) },
         bottomBar = {
-            val safe = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                contentAlignment = Alignment.BottomCenter) {
-                GlassNavigationBar(
-                    items = tabs, selectedIndex = current, onSelect = { select(Tab.entries[it]) },
-                    backdrop = scene, defaultWindowInsetsPadding = false,
-                    style = GlassDefaults.style(MiuixTheme.colorScheme.surface.luminance() < 0.5f),
-                    modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth()
-                        .padding(horizontal = 24.dp).padding(top = 20.dp, bottom = maxOf(24.dp, safe + 8.dp)),
-                )
+            if (!model.ui.floatingBar) {
+                NavigationBar {
+                    Tab.entries.forEachIndexed { index, tab ->
+                        NavigationBarItem(
+                            selected = index == current, onClick = { select(tab) },
+                            icon = icons[index], label = stringResource(tab.title),
+                        )
+                    }
+                }
+            } else {
+                val safe = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    contentAlignment = Alignment.BottomCenter) {
+                    GlassNavigationBar(
+                        items = tabs, selectedIndex = current, onSelect = { select(Tab.entries[it]) },
+                        backdrop = scene, defaultWindowInsetsPadding = false,
+                        style = GlassDefaults.style(MiuixTheme.colorScheme.surface.luminance() < 0.5f),
+                        modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth()
+                            .padding(horizontal = 24.dp).padding(top = 20.dp, bottom = maxOf(24.dp, safe + 8.dp)),
+                    )
+                }
             }
         },
     ) { insets ->
@@ -130,10 +148,11 @@ private fun Shell(model: Manager, open: (External) -> Unit, update: () -> Unit, 
                 modifier = Modifier.fillMaxSize().recordScene(scene).background(MiuixTheme.colorScheme.surface),
             ) { index ->
                 when (Tab.entries[index]) {
-                    Tab.Home -> HomePage(model, { select(Tab.Apps) }, { open(External.Diagnostics) }, update)
+                    Tab.Home -> HomePage(model, { open(External.Diagnostics) }, update)
                     Tab.Apps -> AppsPage(model, index == current)
                     Tab.Settings -> SettingsPage(model)
                     Tab.About -> AboutPage(
+                        index == current,
                         { open(External.Source) }, { push(Route.License(false)) }, { push(Route.Credits) },
                     )
                 }

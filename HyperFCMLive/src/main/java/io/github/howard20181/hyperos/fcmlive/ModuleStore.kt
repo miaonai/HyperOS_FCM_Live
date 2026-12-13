@@ -23,18 +23,19 @@ internal data class Policy(
     }
 }
 
-internal enum class Activation(val title: Int, val hint: Int) {
-    Offline(R.string.offline, R.string.service_unavailable),
-    Connected(R.string.connected, R.string.activation_unknown),
-    Inactive(R.string.inactive, R.string.check_scope),
-    Partial(R.string.partial, R.string.check_scope),
-    Restart(R.string.restart, R.string.restart_hint),
-    Active(R.string.active, R.string.active_hint),
+internal enum class Activation(val title: Int) {
+    Checking(R.string.checking_module),
+    Offline(R.string.inactive),
+    Connected(R.string.connected),
+    Inactive(R.string.inactive),
+    Partial(R.string.partial),
+    Restart(R.string.restart),
+    Active(R.string.active),
 }
 
 internal data class Framework(
     val api: Int? = null,
-    val name: String? = null,
+    val version: String? = null,
     val status: Activation = Activation.Offline,
 )
 
@@ -51,15 +52,17 @@ internal fun activation(targets: Map<String, Boolean>): Activation {
 }
 
 private fun XposedService.inspect(): Framework {
-    val name = runCatching { "$frameworkName $frameworkVersion" }.getOrNull()
+    val version = runCatching {
+        frameworkVersion.trim().removePrefix("LSPosed").trim().ifBlank { null }
+    }.getOrNull()
     val apiVersion = runCatching { this.apiVersion }.getOrNull()
-        ?: return Framework(name = name, status = Activation.Connected)
+        ?: return Framework(version = version, status = Activation.Connected)
     val status = if (apiVersion >= 102) {
         runCatching {
             activation(runningTargets.associate { it.processName to (it.state == HookedTarget.State.UP_TO_DATE) })
         }.getOrNull()
     } else null
-    return Framework(apiVersion, name, status ?: Activation.Connected)
+    return Framework(apiVersion, version, status ?: Activation.Connected)
 }
 
 // The helper has a single process-wide listener. Never retain an Activity here.
@@ -69,7 +72,7 @@ internal class ModuleStore(
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) :
     XposedServiceHelper.OnServiceListener {
-    var framework by mutableStateOf(Framework())
+    var framework by mutableStateOf(Framework(status = Activation.Checking))
         private set
     var policy by mutableStateOf<Policy?>(null)
         private set
@@ -89,14 +92,20 @@ internal class ModuleStore(
         try {
             XposedServiceHelper.registerListener(this)
         } catch (_: RuntimeException) {
-            // No working framework, leave the offline state visible.
+            framework = Framework()
+        }
+        // A disabled module may never receive a binder. This deadline only
+        // resolves an absent service and never delays a real result.
+        if (service == null && framework.status == Activation.Checking) scope.launch {
+            delay(1500)
+            if (service == null && framework.status == Activation.Checking) framework = Framework()
         }
     }
 
     override fun onServiceBind(service: XposedService) {
         scope.launch {
             this@ModuleStore.service = service
-            framework = Framework(status = Activation.Connected)
+            framework = Framework(status = Activation.Checking)
             policy = null
             refresh()
         }

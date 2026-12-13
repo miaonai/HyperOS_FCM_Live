@@ -31,10 +31,13 @@ internal class Manager(private val app: Application) {
     val updates = Updates(app, scope)
     var ui by mutableStateOf(Appearance.load(prefs))
         private set
+    var device by mutableStateOf<String?>(null)
+        private set
     var os by mutableStateOf<String?>(null)
         private set
 
     init {
+        scope.launch { device = withContext(Dispatchers.IO) { marketName() } }
         scope.launch { os = withContext(Dispatchers.IO) { hyperOsVersion() } }
         val packages = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {

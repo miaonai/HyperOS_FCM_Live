@@ -32,6 +32,15 @@ class ModuleStoreTest {
 
     @After fun stop() = scope.cancel()
 
+    @Test fun initialStateIsNeutralUntilServiceIsKnown() {
+        assertEquals(Activation.Checking, module.framework.status)
+        `when`(service.frameworkVersion).thenReturn("LSPosed 1.10.2")
+        module.onServiceBind(service)
+        assertEquals("1.10.2", module.framework.version)
+        module.onServiceDied(service)
+        assertEquals(Activation.Offline, module.framework.status)
+    }
+
     @Test fun readBeforeWriteAndNoWritesAfterDeath() {
         module.toggle(app)
         assertNull(module.policy)

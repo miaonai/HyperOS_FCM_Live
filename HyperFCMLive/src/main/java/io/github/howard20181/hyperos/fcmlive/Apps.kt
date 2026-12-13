@@ -25,7 +25,7 @@ internal data class Appearance(
     val mode: Int = 0,
     val predictive: Boolean = true,
     val autoUpdate: Boolean = false,
-    val badge: Boolean = true,
+    val floatingBar: Boolean = true,
     val packageName: Boolean = true,
     val reverse: Boolean = false,
     val sort: Sort = Sort.Name,
@@ -37,7 +37,7 @@ internal data class Appearance(
                 getInt("theme", 0).coerceIn(0, 2),
                 getBoolean("predictive", true),
                 getBoolean("autoUpdate", false),
-                getBoolean("badge", true),
+                getBoolean("floatingBar", true),
                 getBoolean("packageName", true),
                 getBoolean("reverse", false),
                 Sort.entries.find { it.name == getString("sort", null) } ?: Sort.Name,
@@ -51,7 +51,7 @@ internal data class Appearance(
             putInt("theme", mode)
             putBoolean("predictive", predictive)
             putBoolean("autoUpdate", autoUpdate)
-            putBoolean("badge", badge)
+            putBoolean("floatingBar", floatingBar)
             putBoolean("packageName", packageName)
             putBoolean("reverse", reverse)
             putString("sort", sort.name)
@@ -71,12 +71,11 @@ internal fun List<AppItem>.ordered(sort: Sort, reverse: Boolean, locale: Locale)
     return sortedWith(if (reverse) order.reversed() else order)
 }
 
-// Search also reaches legacy manual choices and apps with unrecognised FCM components.
 internal fun List<AppItem>.visible(query: String, policy: Policy): List<AppItem> {
     val term = query.trim()
     val (allowed, others) = filter {
-        if (term.isEmpty()) it.fcm
-        else it.label.contains(term, ignoreCase = true) || it.id.contains(term, ignoreCase = true)
+        it.fcm && (term.isEmpty() || it.label.contains(term, ignoreCase = true) ||
+            it.id.contains(term, ignoreCase = true))
     }.partition(policy::enabled)
     return allowed + others
 }
@@ -130,14 +129,19 @@ internal class AppCatalog(private val context: Context, private val scope: Corou
     }
 }
 
-internal fun hyperOsVersion(): String? {
+internal fun marketName() = property("ro.product.marketname") ?: Build.MODEL
+
+internal fun hyperOsVersion() = property("ro.mi.os.version.incremental")
+    ?: Build.VERSION.INCREMENTAL.takeIf { it.startsWith("OS") }
+
+private fun property(key: String): String? {
     // A vendor build property is not guaranteed on AOSP or all HyperOS variants.
     return runCatching {
-        val process = ProcessBuilder("/system/bin/getprop", "ro.mi.os.version.incremental").start()
+        val process = ProcessBuilder("/system/bin/getprop", key).start()
         try {
-            process.inputStream.bufferedReader().use { it.readLine()?.trim()?.ifBlank { null } }
+            process.inputStream.bufferedReader().use { it.readLine()?.trim()?.takeUnless { it.isEmpty() || it.equals("unknown", true) } }
         } finally {
             process.destroy()
         }
-    }.getOrNull() ?: Build.VERSION.INCREMENTAL.takeIf { it.startsWith("OS") }
+    }.getOrNull()
 }

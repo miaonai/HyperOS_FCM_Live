@@ -5,19 +5,16 @@
     <string name="apps">应用</string>
     <string name="settings">设置</string>
     <string name="about">关于</string>
+    <string name="checking_module">检测中…</string>
     <string name="offline">未连接 LSPosed</string>
     <string name="service_unavailable">请在 LSPosed 中启用模块并重启手机</string>
-    <string name="connected">已连接框架</string>
-    <string name="activation_unknown">框架未提供进程状态，无法确认模块是否生效</string>
-    <string name="inactive">模块未激活</string>
-    <string name="partial">模块部分激活</string>
-    <string name="check_scope">检查系统框架和电量与性能作用域，重启手机后再试</string>
+    <string name="connected">已连接</string>
+    <string name="inactive">未激活</string>
+    <string name="partial">部分激活</string>
     <string name="restart">需要重启</string>
-    <string name="restart_hint">目标进程尚未全部加载当前版本，请重启手机</string>
-    <string name="active">模块已激活</string>
-    <string name="active_hint">系统框架和电量与性能均已加载</string>
-    <string name="module_version">模块版本</string>
-    <string name="api">LSPosed API</string>
+    <string name="active">已激活</string>
+    <string name="module_version">版本：%1$s</string>
+    <string name="api">API %1$s</string>
     <string name="enabled_apps">已启用应用</string>
     <string name="device">设备信息</string>
     <string name="model">设备型号</string>
@@ -42,12 +39,13 @@
     <string name="stable">稳定版</string>
     <string name="beta">测试版</string>
     <string name="auto_check">自动检查更新</string>
-    <string name="auto_check_hint">打开应用时检查，每天最多一次，仅提示新版本</string>
+    <string name="auto_check_hint">打开应用时检查，每天最多一次</string>
     <string name="appearance">MIUIX 主题</string>
     <string name="theme">主题模式</string>
     <string name="light">浅色</string>
     <string name="dark">深色</string>
     <string name="system">跟随系统</string>
+    <string name="floating_bar">悬浮底栏</string>
     <string name="predictive">预测性返回</string>
     <string name="predictive_hint">返回时跟随手势预览上一页</string>
     <string name="policy">推送策略</string>
@@ -61,7 +59,6 @@
     <string name="clear_search">清空搜索</string>
     <string name="back">返回</string>
     <string name="sort">显示与排序</string>
-    <string name="show_fcm">显示 FCM 图标</string>
     <string name="show_package">显示包名</string>
     <string name="reverse">逆向排序</string>
     <string name="by_name">名称</string>
@@ -90,6 +87,5 @@
     <string name="cancel">取消</string>
     <string name="confirm">确认</string>
     <string name="version">%1$s (%2$d)</string>
-    <string name="fcm">FCM</string>
     <string name="version_channel">%1$s · %2$s (%3$d)</string>
 </resources>

@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import io.github.libxposed.service.XposedService
+import io.github.libxposed.service.HookedTarget
 import org.mockito.Mockito
 import org.robolectric.Shadows.shadowOf
 import org.junit.Rule
@@ -40,26 +41,34 @@ class ManagerUiTest {
     }
 
     @Test fun navigateAndReadLicenses() {
-        ui.onNodeWithText("模块版本  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
+        ui.onNodeWithText("版本：${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
         capture("home")
-        ui.onNodeWithText("已启用应用").performClick()
+        ui.onNodeWithText("已启用应用").assertHasNoClickAction()
+        ui.onNodeWithText("应用").performClick()
         ui.onNodeWithContentDescription("显示与排序").assertIsDisplayed()
         capture("apps")
         ui.onNodeWithContentDescription("搜索").performClick()
         ui.onNode(hasSetTextAction()).performTextInput("abc")
+        capture("search")
         ui.onNodeWithContentDescription("取消").performClick()
+        ui.onNode(hasSetTextAction()).assertDoesNotExist()
         ui.onNodeWithContentDescription("显示与排序").performClick()
         capture("sort-menu")
+        ui.onNodeWithText("显示 FCM 图标").assertDoesNotExist()
         ui.onNodeWithText("安装时间").assertIsDisplayed().performClick()
         ui.onNodeWithText("设置").performClick()
         ui.onNodeWithText("更新通道").performScrollTo().assertIsDisplayed()
         capture("settings")
+        ui.onNodeWithText("悬浮底栏").performClick()
+        capture("fixed-bar")
+        ui.onNodeWithText("悬浮底栏").performClick()
         ui.onNodeWithText("更新通道").performClick()
         capture("channels")
         ui.onNodeWithText("稳定版").performClick()
         ui.onNodeWithText("稳定版").assertIsDisplayed()
         ui.onNodeWithText("关于").performClick()
         ui.onNodeWithText("查看源代码").assertIsDisplayed()
+        ui.onAllNodesWithText("关于").assertCountEquals(1)
         capture("about")
         ui.onNodeWithText("第三方许可证与致谢").performClick()
         ui.onNodeWithText("Apache License 2.0").assertIsDisplayed()
@@ -76,7 +85,15 @@ class ManagerUiTest {
         val service = Mockito.mock(XposedService::class.java)
         val prefs = app.getSharedPreferences("test-policy", Context.MODE_PRIVATE)
         Mockito.`when`(service.getRemotePreferences(Prefs.GROUP_CONFIG)).thenReturn(prefs)
-        Mockito.`when`(service.apiVersion).thenReturn(101)
+        Mockito.`when`(service.apiVersion).thenReturn(102)
+        val targets = listOf("system_server", "com.miui.powerkeeper").map { process ->
+            Mockito.mock(HookedTarget::class.java).also {
+                Mockito.`when`(it.processName).thenReturn(process)
+                Mockito.`when`(it.state).thenReturn(HookedTarget.State.UP_TO_DATE)
+            }
+        }
+        Mockito.`when`(service.runningTargets).thenReturn(targets)
+        Mockito.`when`(service.frameworkVersion).thenReturn("1.10.2")
         val id = "org.example.mail"
         ui.runOnIdle {
             shadowOf(app.packageManager).installPackage(PackageInfo().apply pkg@{
@@ -95,21 +112,28 @@ class ManagerUiTest {
             app.manager.module.onServiceBind(service)
             app.manager.catalog.reload(force = true)
         }
-        ui.onNodeWithText("已启用应用").performClick()
+        ui.onNodeWithText("已启用应用").assertHasNoClickAction()
+        ui.onNodeWithText("应用").performClick()
         ui.waitUntil(10_000) { ui.onAllNodesWithText(id).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText(id).performClick()
         ui.waitUntil(5_000) { id in Prefs.readAllowlist(prefs) }
+        ui.onNodeWithText("FCM").assertDoesNotExist()
         capture("apps-selected")
         ui.onNodeWithContentDescription("显示与排序").performClick()
         ui.onNodeWithText("显示包名").performClick()
         ui.onNodeWithText(id).assertDoesNotExist()
         ui.onNodeWithText("Example Mail").assertIsDisplayed()
+        ui.onNodeWithText("主页").performClick()
+        ui.onNodeWithText("已激活").assertIsDisplayed()
+        ui.onNodeWithText("API 102").assertIsDisplayed()
+        ui.onNodeWithText("1.10.2").assertIsDisplayed()
+        capture("home-active")
     }
 
     @Test
     @Config(sdk = [35])
     fun navigateWithShaderSupport() {
-        ui.onNodeWithText("模块版本  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
+        ui.onNodeWithText("版本：${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
         ui.onNodeWithText("设置").performClick()
         ui.onNodeWithText("自动放行 FCM 应用").assertIsDisplayed()
         ui.onNodeWithText("关于").performClick()
@@ -119,7 +143,10 @@ class ManagerUiTest {
     @Test
     @Config(sdk = [32], qualifiers = "zh-rCN-w360dp-h760dp-night-mdpi")
     fun darkHome() {
-        ui.onNodeWithText("模块版本  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
+        ui.onNodeWithText("版本：${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
         capture("home-dark")
+        ui.onNodeWithText("关于").performClick()
+        ui.onNodeWithText("查看源代码").assertIsDisplayed()
+        capture("about-dark")
     }
 }

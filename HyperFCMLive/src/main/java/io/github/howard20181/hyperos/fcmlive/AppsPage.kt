@@ -47,7 +47,8 @@ internal fun AppsPage(model: Manager, active: Boolean) {
     val list = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val rows = remember(sorted, policy, query) { policy?.let { sorted?.visible(query, it) } }
+    val term = if (expanded) query else ""
+    val rows = remember(sorted, policy, term) { policy?.let { sorted?.visible(term, it) } }
     val keyboard = LocalSoftwareKeyboardController.current
     val anchor = rememberGlassPopupAnchor()
     var menuOpen by remember { mutableStateOf(false) }
@@ -56,7 +57,6 @@ internal fun AppsPage(model: Manager, active: Boolean) {
     fun close() {
         keyboard?.hide()
         expanded = false
-        query = ""
     }
     BackHandler(active && expanded && !confirming, ::close)
     LaunchedEffect(active) { if (!active && expanded) keyboard?.hide() }
@@ -69,12 +69,17 @@ internal fun AppsPage(model: Manager, active: Boolean) {
                 enter = expandHorizontally(expandFrom = Alignment.End),
                 exit = shrinkHorizontally(shrinkTowards = Alignment.End),
             ) {
+                // Keep the field and query intact while the capsule contracts.
+                // Disposal clears the query only after a completed close.
+                val stillOpen by rememberUpdatedState(expanded)
+                DisposableEffect(Unit) {
+                    onDispose { if (!stillOpen) query = "" }
+                }
                 InputField(
                     query = query, onQueryChange = { query = it; list.requestScrollToItem(0) },
                     onSearch = { keyboard?.hide() }, label = stringResource(R.string.search),
-                    expanded = expanded && active, onExpandedChange = {},
+                    expanded = true, onExpandedChange = {},
                     modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
-                    leadingIcon = { Icon(rememberSymbolPainter(MiuixIcons.Symbol.Search), null, Modifier.size(20.dp)) },
                     trailingIcon = {
                         if (query.isNotEmpty()) IconButton(onClick = { query = ""; list.requestScrollToItem(0) }) {
                             Icon(rememberSymbolPainter(MiuixIcons.Symbol.SearchBoxClear),
@@ -125,7 +130,7 @@ internal fun AppsPage(model: Manager, active: Boolean) {
             }
             rows.isEmpty() -> item {
                 Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(if (query.isBlank()) R.string.no_apps else R.string.no_match))
+                    Text(stringResource(if (term.isBlank()) R.string.no_apps else R.string.no_match))
                 }
             }
             else -> {
@@ -146,15 +151,6 @@ internal fun AppsPage(model: Manager, active: Boolean) {
                             checked = checked, enabled = !(policy.auto && app.fcm),
                             onCheckedChange = { module.toggle(app) },
                             startAction = { AppIcon(model.catalog, app) },
-                            endActions = {
-                                if (ui.badge && app.fcm) {
-                                    val colors = MiuixTheme.colorScheme
-                                    Text(stringResource(R.string.fcm),
-                                        Modifier.background(colors.tertiaryContainer, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        color = colors.onTertiaryContainer, style = MiuixTheme.textStyles.footnote2)
-                                }
-                            },
                         )
                     }
                 }
@@ -195,8 +191,6 @@ private fun sortOptions(model: Manager, ready: Boolean, confirm: (Boolean) -> Un
     val ui = model.ui
     return listOf(
         DropdownEntry(listOf(
-            DropdownItem(text = stringResource(R.string.show_fcm), selected = ui.badge,
-                onClick = { model.configure(ui.copy(badge = !ui.badge)) }),
             DropdownItem(text = stringResource(R.string.show_package), selected = ui.packageName,
                 onClick = { model.configure(ui.copy(packageName = !ui.packageName)) }),
         )),
