@@ -60,7 +60,11 @@ private fun XposedService.inspect(): Framework {
 }
 
 // The helper has a single process-wide listener. Never retain an Activity here.
-internal class ModuleStore(private val context: Context, private val scope: CoroutineScope) :
+internal class ModuleStore(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) :
     XposedServiceHelper.OnServiceListener {
     var framework by mutableStateOf(Framework())
         private set
@@ -79,7 +83,11 @@ internal class ModuleStore(private val context: Context, private val scope: Coro
     init {
         // Await each IPC including its completion before reading on a new binding.
         scope.launch { for (operation in operations) operation() }
-        runCatching { XposedServiceHelper.registerListener(this) }
+        try {
+            XposedServiceHelper.registerListener(this)
+        } catch (_: RuntimeException) {
+            // No working framework, leave the offline state visible.
+        }
     }
 
     override fun onServiceBind(service: XposedService) {
@@ -106,11 +114,11 @@ internal class ModuleStore(private val context: Context, private val scope: Coro
         readError = false
         operations.trySend {
             if (service !== bound) return@trySend
-            val info = withContext(Dispatchers.IO) { bound.inspect() }
+            val info = withContext(io) { bound.inspect() }
             if (service !== bound) return@trySend
             framework = info
             if (policy != null) return@trySend
-            val loaded = withContext(Dispatchers.IO) {
+            val loaded = withContext(io) {
                 runCatching {
                     val prefs = bound.getRemotePreferences(Prefs.GROUP_CONFIG)
                     Policy(Prefs.readAllowlist(prefs), Prefs.readAutoFcm(prefs), Prefs.readRemoveGmsRestrictions(prefs))
@@ -143,7 +151,7 @@ internal class ModuleStore(private val context: Context, private val scope: Coro
         val revision = if (gms) ++gmsRevision else ++wakeRevision
         operations.trySend {
             if (bound !== service) return@trySend
-            val saved = withContext(Dispatchers.IO) {
+            val saved = withContext(io) {
                 runCatching {
                     val prefs: SharedPreferences = bound.getRemotePreferences(Prefs.GROUP_CONFIG)
                     if (gms) Prefs.writeRemoveGmsRestrictions(prefs, next.removeGms)

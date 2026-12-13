@@ -104,7 +104,7 @@ class ManagerTest {
         val directory = File(context.cacheDir, "updates").apply { mkdirs() }
         val unrelated = File(context.cacheDir, "other").apply { writeText("test") }
         val apk = File(directory, "update.apk").apply { writeText("apk") }
-        val partial = File(directory, "download.part").apply { writeText("partial") }
+        val partial = File(directory, "partial.apk").apply { writeText("partial") }
         UpdateCleanup().onReceive(context, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
         assertFalse(apk.exists())
         assertFalse(partial.exists())

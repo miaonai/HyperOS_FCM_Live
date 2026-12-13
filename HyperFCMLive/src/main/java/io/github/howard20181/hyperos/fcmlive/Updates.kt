@@ -149,7 +149,7 @@ internal class Updates(private val context: Context, private val scope: Coroutin
             try {
                 withContext(Dispatchers.IO) {
                     context.updateDir.mkdirs()
-                    val part = File(context.updateDir, "download.part")
+                    val part = File(context.updateDir, "partial.apk")
                     try {
                         request(target.url) { connection ->
                             connection.inputStream.use { input ->
